@@ -81,4 +81,3 @@ function createApp({ db, config }) {
   return app;
 }
 module.exports = { createApp };
-    if (!res.locals.settings) return res.status(500).type('text/plain').send('Erro: ' + String(err && err.message).slice(0, 300));
