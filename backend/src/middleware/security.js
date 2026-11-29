@@ -18,6 +18,14 @@ function sameOrigin(req, res, next) {
 
   const origin = req.get('origin');
 
+console.log('[DEBUG ORIGIN]', {
+  origin: req.get('origin'),
+  host: req.get('host'),
+  forwardedHost: req.get('x-forwarded-host'),
+  siteHost: req.app.locals.siteHost,
+  siteUrl: process.env.SITE_URL
+});
+  
   if (!origin) {
     return next();
   }
