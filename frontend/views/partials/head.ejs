@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<% const m = locals.meta || {};
+   const title = m.title ? `${m.title} | ${settings.store_name}` : `${settings.store_name} — ${settings.slogan}`;
+   const desc = m.description || settings.seo_description;
+   const url = siteUrl + (m.path || currentPath);
+   const ogImg = m.image || (settings.logo_path ? abs(settings.logo_path) : siteUrl + '/assets/img/og.jpg'); %>
+<title><%= title %></title>
+<meta name="description" content="<%= desc %>">
+<link rel="canonical" href="<%= url %>">
+<meta name="robots" content="<%= m.noindex ? 'noindex,nofollow' : 'index,follow' %>">
+<meta name="theme-color" content="#6b1b35">
+<meta property="og:site_name" content="<%= settings.store_name %>">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="<%= m.type || 'website' %>">
+<meta property="og:title" content="<%= title %>">
+<meta property="og:description" content="<%= desc %>">
+<meta property="og:url" content="<%= url %>">
+<% if (ogImg) { %><meta property="og:image" content="<%= ogImg %>"><meta name="twitter:card" content="summary_large_image"><% } %>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/public.css">
+<% if (m.jsonld) { %><script type="application/ld+json"><%- JSON.stringify(m.jsonld).replace(/</g, '\\u003c') %></script><% } %>
+</head>
+<body>
+<%- include('icons') %>

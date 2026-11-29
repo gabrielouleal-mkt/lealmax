@@ -1,0 +1,15 @@
+<%- include('_head', { title: 'Pedidos', active: 'pedidos' }) %>
+<div class="toolbar"><form class="inline" method="get">
+  <input type="search" name="q" value="<%= q %>" placeholder="Código, nome ou telefone" aria-label="Buscar pedido">
+  <select name="status" aria-label="Status"><option value="">Todos os status</option><% Object.keys(statusLabel).forEach(function (k) { %><option value="<%= k %>" <%= st === k ? 'selected' : '' %>><%= statusLabel[k] %></option><% }) %></select>
+  <button class="btn btn--ghost" type="submit">Filtrar</button></form><span class="muted"><%= total %> pedido(s)</span></div>
+<% if (rows.length) { %><div class="scroll"><table class="tbl">
+  <thead><tr><th>Pedido</th><th>Cliente</th><th>Telefone</th><th>Total</th><th>Cupom</th><th>Status</th></tr></thead>
+  <tbody><% rows.forEach(function (o) { %><tr>
+    <td><a href="/admin/pedidos/<%= o.id %>"><strong><%= o.code %></strong></a><br><small><%= fmtDate(o.created_at) %></small></td>
+    <td><%= o.customer_name %></td><td><%= formatPhone(o.phone) %></td><td><%= brl(o.total_cents) %></td>
+    <td><%= o.coupon_code ? o.coupon_code + ' (−' + brl(o.discount_cents) + ')' : '—' %></td>
+    <td><span class="tag tag--<%= o.status %>"><%= statusLabel[o.status] %></span></td></tr><% }) %></tbody></table></div>
+<%- include('../partials/pager', { page: page, pages: pages, base: '/admin/pedidos', qs: qs }) %>
+<% } else { %><p class="muted">Nenhum pedido encontrado.</p><% } %>
+<%- include('_foot') %>

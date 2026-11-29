@@ -1,0 +1,23 @@
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<header class="site-header">
+  <div class="container header__row">
+    <button class="icon-btn nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><svg class="i"><use href="#i-menu"/></svg></button>
+    <a class="brand" href="/" aria-label="<%= settings.store_name %> — página inicial">
+      <% if (settings.logo_path) { %><img src="<%= settings.logo_path %>" alt="<%= settings.store_name %>" height="44"><% } else { %><img src="/assets/img/logo-header.webp" alt="<%= settings.store_name %>" width="640" height="213"><% } %>
+    </a>
+    <form class="search" action="/loja" method="get" role="search">
+      <input type="search" name="q" value="<%= locals.q || '' %>" placeholder="Buscar produtos" aria-label="Buscar produtos" maxlength="80">
+      <button type="submit" aria-label="Buscar"><svg class="i"><use href="#i-search"/></svg></button>
+    </form>
+    <a class="cart-link" href="/carrinho" aria-label="Abrir carrinho">
+      <svg class="i"><use href="#i-cart"/></svg><span class="cart-count" data-cart-count hidden>0</span>
+    </a>
+  </div>
+  <nav class="nav" id="nav" aria-label="Categorias">
+    <div class="container nav__list">
+      <a href="/loja">Todos os produtos</a>
+      <% (locals.tree || []).slice(0, 7).forEach(function (c) { %><a href="/categoria/<%= c.slug %>"><%= c.name %></a><% }) %>
+      <a href="/sobre">Sobre</a>
+    </div>
+  </nav>
+</header>

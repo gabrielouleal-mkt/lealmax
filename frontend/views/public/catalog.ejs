@@ -1,0 +1,50 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="main" class="container page">
+  <nav class="crumbs" aria-label="Você está em"><a href="/">Início</a> <svg class="i"><use href="#i-chevron"/></svg> <% if (cat) { %><a href="/loja">Loja</a> <svg class="i"><use href="#i-chevron"/></svg> <span><%= cat.name %></span><% } else { %><span>Loja</span><% } %></nav>
+  <h1 class="page__title"><%= cat ? cat.name : (q ? 'Resultados para "' + q + '"' : 'Todos os produtos') %></h1>
+  <p class="page__sub"><%= total %> produto<%= total === 1 ? '' : 's' %></p>
+
+  <div class="catalog">
+    <details class="filters" <%= (query.min || query.max || query.disp || query.categoria) ? 'open' : '' %>>
+      <summary>Filtros</summary>
+      <form action="/loja" method="get" class="filters__form">
+        <% if (q) { %><input type="hidden" name="q" value="<%= q %>"><% } %>
+        <label>Categoria
+          <select name="categoria">
+            <option value="">Todas</option>
+            <% tree.forEach(function (c) { %>
+              <option value="<%= c.slug %>" <%= cat && cat.slug === c.slug ? 'selected' : '' %>><%= c.name %></option>
+              <% c.children.forEach(function (k) { %><option value="<%= k.slug %>" <%= cat && cat.slug === k.slug ? 'selected' : '' %>>— <%= k.name %></option><% }) %>
+            <% }) %>
+          </select>
+        </label>
+        <fieldset class="range"><legend>Preço (R$)</legend>
+          <input type="text" inputmode="decimal" name="min" placeholder="Mín." value="<%= query.min || '' %>" aria-label="Preço mínimo">
+          <input type="text" inputmode="decimal" name="max" placeholder="Máx." value="<%= query.max || '' %>" aria-label="Preço máximo">
+        </fieldset>
+        <label class="check"><input type="checkbox" name="disp" value="1" <%= query.disp === '1' ? 'checked' : '' %>> Somente disponíveis</label>
+        <label>Ordenar por
+          <select name="ordem" data-autosubmit>
+            <% [['new', 'Mais recentes'], ['price_asc', 'Menor preço'], ['price_desc', 'Maior preço'], ['name', 'Nome (A–Z)']].forEach(function (o) { %>
+            <option value="<%= o[0] %>" <%= (query.ordem || 'new') === o[0] ? 'selected' : '' %>><%= o[1] %></option><% }) %>
+          </select>
+        </label>
+        <div class="filters__actions"><button class="btn" type="submit">Aplicar</button><a class="btn btn--ghost" href="/loja">Limpar</a></div>
+      </form>
+    </details>
+
+    <div class="catalog__list">
+      <% if (cat && tree.length) { const parent = tree.find((t) => t.id === cat.id || t.children.some((k) => k.id === cat.id)); if (parent && parent.children.length) { %>
+      <ul class="chips"><li><a href="/categoria/<%= parent.slug %>" <%= parent.id === cat.id ? 'aria-current=page' : '' %>>Tudo em <%= parent.name %></a></li><% parent.children.forEach(function (k) { %><li><a href="/categoria/<%= k.slug %>" <%= k.id === cat.id ? 'aria-current=page' : '' %>><%= k.name %></a></li><% }) %></ul>
+      <% } } %>
+      <% if (products.length) { %>
+        <div class="grid grid--3"><% products.forEach(function (p) { %><%- include('../partials/product-card', { p: p }) %><% }) %></div>
+        <%- include('../partials/pager', { page: page, pages: pages, base: basePath, qs: qs }) %>
+      <% } else { %>
+        <div class="empty"><h2>Nenhum produto encontrado</h2><p>Ajuste os filtros ou busque por outro termo.</p><a class="btn" href="/loja">Ver todos os produtos</a></div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

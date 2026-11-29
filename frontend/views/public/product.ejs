@@ -1,0 +1,94 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="main" class="container page">
+  <nav class="crumbs" aria-label="Você está em"><a href="/">Início</a> <svg class="i"><use href="#i-chevron"/></svg>
+    <% if (p.category_slug) { %><a href="/categoria/<%= p.category_slug %>"><%= p.category_name %></a> <svg class="i"><use href="#i-chevron"/></svg><% } %>
+    <span><%= p.name %></span></nav>
+
+  <div class="pdp">
+    <div class="gallery" data-gallery>
+      <div class="gallery__main">
+        <% if (imgs.length) { %><img src="<%= imgs[0].path %>" alt="<%= p.name %>" width="1200" height="1200" data-gallery-main fetchpriority="high">
+        <% } else { %><span class="card__noimg">Sem imagem</span><% } %>
+      </div>
+      <% if (imgs.length > 1) { %>
+      <ul class="gallery__thumbs">
+        <% imgs.forEach(function (im, i) { %><li><button type="button" data-gallery-thumb="<%= im.path %>" aria-label="Ver imagem <%= i + 1 %>" aria-current="<%= i === 0 %>"><img src="<%= thumb(im.path) %>" alt="" width="96" height="96" loading="lazy"></button></li><% }) %>
+      </ul>
+      <% } %>
+    </div>
+
+    <div class="pdp__info">
+      <h1><%= p.name %></h1>
+      <p class="pdp__meta"><% if (p.sku) { %>Código <%= p.sku %><% } %></p>
+      <a class="pdp__rating" href="#avaliacoes">
+        <% if (p.rating_count) { %><%- include('../partials/stars', { avg: p.rating_avg }) %> <span><%= p.rating_avg.toString().replace('.', ',') %> · <%= p.rating_count %> avaliaç<%= p.rating_count === 1 ? 'ão' : 'ões' %></span>
+        <% } else { %><span>Seja o primeiro a avaliar</span><% } %>
+      </a>
+      <p class="price price--lg">
+        <% if (p.on_sale) { %><s><%= brl(p.price_cents) %></s><span class="badge badge--inline">-<%= discountPct(p) %>%</span><% } %>
+        <strong><%= brl(p.eff_price_cents) %></strong>
+      </p>
+      <% if (p.short_description) { %><p class="pdp__short"><%= p.short_description %></p><% } %>
+      <p class="stock <%= p.stock <= 0 ? 'stock--out' : (p.stock <= 5 ? 'stock--low' : '') %>">
+        <%= p.stock <= 0 ? 'Produto esgotado' : (p.stock <= 5 ? 'Últimas ' + p.stock + ' unidades' : 'Em estoque') %>
+      </p>
+
+      <% if (p.stock > 0) { %>
+      <div class="buy">
+        <div class="qty" data-qty-box>
+          <button type="button" data-qty-dec aria-label="Diminuir quantidade"><svg class="i"><use href="#i-minus"/></svg></button>
+          <input type="number" value="1" min="1" max="<%= Math.min(p.stock, 99) %>" inputmode="numeric" aria-label="Quantidade" data-qty>
+          <button type="button" data-qty-inc aria-label="Aumentar quantidade"><svg class="i"><use href="#i-plus"/></svg></button>
+        </div>
+        <button class="btn btn--grow" type="button" data-add-to-cart="<%= p.id %>">Adicionar ao carrinho</button>
+      </div>
+      <% } %>
+      <a class="ask" href="https://wa.me/<%= settings.whatsapp %>?text=<%= encodeURIComponent('Olá! Tenho uma dúvida sobre: ' + p.name) %>" target="_blank" rel="noopener noreferrer"><svg class="i"><use href="#i-whatsapp"/></svg> Tirar dúvida pelo WhatsApp</a>
+    </div>
+  </div>
+
+  <section class="block" aria-labelledby="desc">
+    <h2 id="desc">Descrição</h2>
+    <div class="prose"><% (p.description || p.short_description || 'Sem descrição.').split(/\n{2,}/).forEach(function (para) { %><p><%= para %></p><% }) %></div>
+  </section>
+
+  <% if (p.specs_list.length) { %>
+  <section class="block" aria-labelledby="specs">
+    <h2 id="specs">Características e especificações</h2>
+    <dl class="specs"><% p.specs_list.forEach(function (s) { %><% if (s.label) { %><dt><%= s.label %></dt><dd><%= s.value %></dd><% } else { %><dd class="specs__full"><%= s.value %></dd><% } %><% }) %></dl>
+  </section>
+  <% } %>
+
+  <section class="block" id="avaliacoes" aria-labelledby="rev">
+    <h2 id="rev">Avaliações</h2>
+    <% if (p.rating_count) { %>
+    <p class="rev__sum"><strong><%= p.rating_avg.toString().replace('.', ',') %></strong> de 5 <%- include('../partials/stars', { avg: p.rating_avg }) %> <span><%= p.rating_count %> comentário<%= p.rating_count === 1 ? '' : 's' %></span></p>
+    <ul class="rev__list">
+      <% reviews.forEach(function (r) { %>
+      <li><div class="rev__head"><strong><%= r.name %></strong><%- include('../partials/stars', { avg: r.rating, small: true }) %><time datetime="<%= r.created_at %>"><%= fmtDay(r.created_at) %></time></div><p><%= r.comment %></p></li>
+      <% }) %>
+    </ul>
+    <% } else { %><p class="muted">Este produto ainda não tem avaliações publicadas.</p><% } %>
+
+    <% flashes.forEach(function (f) { %><p class="notice notice--<%= f.type %>" role="status"><%= f.msg %></p><% }) %>
+    <form class="rev__form" method="post" action="/produto/<%= p.slug %>/avaliar">
+      <h3>Avalie este produto</h3>
+      <fieldset class="rate"><legend>Sua nota</legend>
+        <% for (let n = 5; n >= 1; n--) { %><input type="radio" name="rating" id="r<%= n %>" value="<%= n %>" required><label for="r<%= n %>" title="<%= n %> estrela<%= n > 1 ? 's' : '' %>"><svg class="i star"><use href="#i-star"/></svg><span class="sr-only"><%= n %> estrela<%= n > 1 ? 's' : '' %></span></label><% } %>
+      </fieldset>
+      <label>Seu nome <input type="text" name="name" required minlength="2" maxlength="60" autocomplete="given-name"></label>
+      <label>Comentário <textarea name="comment" rows="4" required minlength="5" maxlength="1000"></textarea></label>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="muted small">Seu comentário será publicado após aprovação da loja. Não exibimos seu telefone nem dados de compra.</p>
+      <button class="btn" type="submit">Enviar avaliação</button>
+    </form>
+  </section>
+
+  <% if (related.length) { %>
+  <section class="block" aria-labelledby="rel"><h2 id="rel">Você também pode gostar</h2>
+    <div class="grid"><% related.forEach(function (x) { %><%- include('../partials/product-card', { p: x }) %><% }) %></div>
+  </section>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

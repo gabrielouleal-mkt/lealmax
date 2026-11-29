@@ -1,0 +1,20 @@
+<% if (settings.partner_enabled === '1' && settings.partner_url) { %>
+<section class="section section--partner" aria-labelledby="partner-title">
+  <div class="container">
+    <a class="partner" href="<%= settings.partner_url %>" target="_blank" rel="noopener noreferrer">
+      <div class="partner__top">
+        <span>Marca parceira independente</span>
+        <span class="partner__corner" aria-hidden="true"><svg class="i"><use href="#i-arrow"/></svg></span>
+      </div>
+      <h2 class="partner__ask" id="partner-title">Procurando perfumes?</h2>
+      <p class="partner__name" aria-label="LEAL ESSENCE">LEAL<br class="partner__br"> ESSENCE</p>
+      <div class="partner__bottom">
+        <p>Conheça a LEAL ESSENCE e descubra uma seleção especial de perfumes árabes e importados.</p>
+        <span class="partner__btn">CONHECER LEAL ESSENCE <svg class="i"><use href="#i-arrow"/></svg></span>
+      </div>
+      <div class="partner__code" aria-hidden="true"></div>
+      <span class="sr-only">Abre o site da LEAL ESSENCE em uma nova aba.</span>
+    </a>
+  </div>
+</section>
+<% } %>

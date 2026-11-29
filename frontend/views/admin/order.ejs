@@ -1,0 +1,34 @@
+<%- include('_head', { title: 'Pedido ' + o.code, active: 'pedidos' }) %>
+<p><a href="/admin/pedidos">← Todos os pedidos</a></p>
+<div class="cols">
+  <section>
+    <h2>Cliente</h2>
+    <dl class="kv"><dt>Nome</dt><dd><%= o.customer_name %></dd>
+      <dt>Telefone</dt><dd><%= formatPhone(o.phone) %> · <a href="https://wa.me/<%= o.phone %>" target="_blank" rel="noopener noreferrer">abrir WhatsApp</a></dd>
+      <dt>Entrega</dt><dd><%= o.delivery_method === 'entrega' ? o.address : 'A combinar pelo WhatsApp' %></dd>
+      <% if (o.notes) { %><dt>Observações</dt><dd><%= o.notes %></dd><% } %>
+      <dt>Registrado em</dt><dd><%= fmtDate(o.created_at) %></dd>
+      <dt>Aceite da política</dt><dd><%= fmtDate(o.consent_at) %></dd></dl>
+    <h2>Itens</h2>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Produto</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>
+      <% items.forEach(function (i) { %><tr><td><%= i.name %><br><small><%= i.sku || '' %></small></td><td><%= i.quantity %></td><td><%= brl(i.unit_price_cents) %></td><td><%= brl(i.unit_price_cents * i.quantity) %></td></tr><% }) %>
+    </tbody></table></div>
+    <dl class="kv kv--right"><dt>Subtotal</dt><dd><%= brl(o.subtotal_cents) %></dd>
+      <% if (o.coupon_code) { %><dt>Cupom <%= o.coupon_code %></dt><dd>− <%= brl(o.discount_cents) %></dd><% } %>
+      <dt><strong>Total</strong></dt><dd><strong><%= brl(o.total_cents) %></strong></dd></dl>
+  </section>
+  <section>
+    <h2>Status</h2>
+    <p><span class="tag tag--<%= o.status %>"><%= statusLabel[o.status] %></span></p>
+    <% if (o.status !== 'cancelled') { %>
+    <form class="form" method="post" action="/admin/pedidos/<%= o.id %>/status">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Alterar para <select name="status"><% Object.keys(statusLabel).forEach(function (k) { %><option value="<%= k %>" <%= o.status === k ? 'selected' : '' %>><%= statusLabel[k] %></option><% }) %></select></label>
+      <div class="actions"><button class="btn" type="submit" data-confirm-select="cancelled" data-confirm="Cancelar o pedido devolve o estoque e libera o cupom para o cliente. Esta ação não pode ser desfeita. Continuar?">Salvar status</button></div>
+    </form>
+    <p class="muted small">Confirmado, enviado ou concluído tornam o uso do cupom definitivo. Cancelado devolve o estoque e libera o cupom para este telefone.</p>
+    <% } else { %><p class="muted">Pedido cancelado: estoque devolvido e cupom liberado. Pedidos cancelados não são reabertos.</p><% } %>
+    <% if (usage) { %><h2>Cupom</h2><dl class="kv"><dt>Código</dt><dd><%= o.coupon_code %></dd><dt>Desconto</dt><dd><%= brl(usage.discount_cents) %></dd><dt>Uso</dt><dd><span class="tag tag--<%= usage.status === 'confirmed' ? 'completed' : usage.status === 'reserved' ? 'pending' : 'cancelled' %>"><%= usageLabel[usage.status] %></span></dd></dl><% } %>
+  </section>
+</div>
+<%- include('_foot') %>

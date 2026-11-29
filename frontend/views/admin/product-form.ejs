@@ -1,0 +1,45 @@
+<% const f = form || (product ? { ...product, price: centsToInput(product.price_cents), promo_price: centsToInput(product.promo_price_cents), specs: (JSON.parse(product.specs || '[]')).map((s) => s.label ? s.label + ': ' + s.value : s.value).join('\n') } : { is_active: 1, coupon_eligible: 1, stock: 0 });
+   const on = (k) => (form ? (form[k] === 'on' || form[k] === '1') : Boolean(f[k])); %>
+<%- include('_head', { title: product ? 'Editar produto' : 'Novo produto', active: 'produtos' }) %>
+<% errors.forEach(function (e) { %><p class="notice notice--error" role="alert"><%= e %></p><% }) %>
+<form class="form" method="post" action="<%= product ? '/admin/produtos/' + product.id : '/admin/produtos' %>" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form__grid">
+    <label class="span2">Nome <input type="text" name="name" value="<%= f.name || '' %>" required maxlength="160"></label>
+    <label>SKU / código interno <input type="text" name="sku" value="<%= f.sku || '' %>" maxlength="40"></label>
+    <label>Categoria
+      <select name="category_id"><option value="">Sem categoria</option>
+        <% cats.forEach(function (c) { %><option value="<%= c.id %>" <%= String(f.category_id) === String(c.id) ? 'selected' : '' %>><%= c.parent_name ? c.parent_name + ' › ' : '' %><%= c.name %></option><% }) %></select></label>
+    <label>Preço (R$) <input type="text" inputmode="decimal" name="price" value="<%= f.price || '' %>" required placeholder="0,00"></label>
+    <label>Preço promocional (R$) <small>opcional</small> <input type="text" inputmode="decimal" name="promo_price" value="<%= f.promo_price || '' %>" placeholder="0,00"></label>
+    <label>Estoque disponível <input type="number" min="0" name="stock" value="<%= f.stock ?? 0 %>" required></label>
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="is_active" <%= on('is_active') ? 'checked' : '' %>> Produto ativo (visível na loja)</label>
+      <label class="check"><input type="checkbox" name="is_featured" <%= on('is_featured') ? 'checked' : '' %>> Destaque na página inicial</label>
+      <label class="check"><input type="checkbox" name="coupon_eligible" <%= on('coupon_eligible') ? 'checked' : '' %>> Elegível a cupons de desconto</label>
+    </div>
+    <label class="span2">Resumo <small>aparece abaixo do preço</small> <textarea name="short_description" rows="2" maxlength="300"><%= f.short_description || '' %></textarea></label>
+    <label class="span2">Descrição completa <textarea name="description" rows="7"><%= f.description || '' %></textarea></label>
+    <label class="span2">Características e especificações <small>uma por linha, no formato "Característica: valor"</small>
+      <textarea name="specs" rows="6" placeholder="Marca: Exemplo&#10;Garantia: 12 meses"><%= f.specs || '' %></textarea></label>
+    <label class="span2">Adicionar imagens <small>JPG, PNG ou WebP, até 6 MB cada. São otimizadas automaticamente.</small> <input type="file" data-resize name="images" accept="image/jpeg,image/png,image/webp" multiple></label>
+  </div>
+  <div class="actions"><button class="btn" type="submit">Salvar produto</button><a class="btn btn--ghost" href="/admin/produtos">Cancelar</a></div>
+</form>
+
+<% if (product) { %>
+<section class="block"><h2>Imagens (<%= imgs.length %>)</h2>
+  <% if (imgs.length) { %><ul class="imgs"><% imgs.forEach(function (im, i) { %>
+    <li><img src="<%= thumb(im.path) %>" alt="" width="120" height="120"><span><%= i === 0 ? 'Principal' : '' %></span>
+      <div class="inline">
+        <% if (i > 0) { %><form method="post" action="/admin/produtos/<%= product.id %>/imagens/<%= im.id %>/principal"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn" type="submit">Tornar principal</button></form><% } %>
+        <form method="post" action="/admin/produtos/<%= product.id %>/imagens/<%= im.id %>/excluir"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn danger" type="submit" data-confirm="Excluir esta imagem?">Excluir</button></form>
+      </div></li><% }) %></ul>
+  <% } else { %><p class="muted">Nenhuma imagem enviada.</p><% } %>
+</section>
+<section class="block"><h2>Zona de risco</h2>
+  <form method="post" action="/admin/produtos/<%= product.id %>/excluir"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn--danger" type="submit" data-confirm="Excluir este produto definitivamente? Pedidos antigos mantêm o registro do item. Para apenas ocultá-lo, desative-o.">Excluir produto</button></form>
+</section>
+<% } %>
+<%- include('_foot') %>

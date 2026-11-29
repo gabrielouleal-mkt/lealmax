@@ -1,0 +1,30 @@
+<% const f = form || (c ? { ...c, discount_value: c.discount_type === 'fixed' ? centsToInput(c.discount_value) : c.discount_value, valid_from: dayInput(c.valid_from), valid_until: dayInput(c.valid_until), min_order: c.min_order_cents ? centsToInput(c.min_order_cents) : '' } : { discount_type: 'percent', is_active: 1, single_use_per_phone: 1 });
+   const on = (k) => (form ? (form[k] === 'on' || form[k] === '1') : Boolean(f[k])); %>
+<%- include('_head', { title: c ? 'Cupom ' + c.code : 'Novo cupom', active: 'cupons' }) %>
+<% errors.forEach(function (e) { %><p class="notice notice--error" role="alert"><%= e %></p><% }) %>
+<form class="form" method="post" action="<%= c ? '/admin/cupons/' + c.id : '/admin/cupons' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form__grid">
+    <label>Código <input type="text" name="code" value="<%= f.code || '' %>" required maxlength="30" <%= c ? 'readonly' : '' %> placeholder="EX: BEMVINDO5"></label>
+    <label>Descrição interna <input type="text" name="description" value="<%= f.description || '' %>" maxlength="200"></label>
+    <label>Tipo <select name="discount_type"><option value="percent" <%= f.discount_type === 'percent' ? 'selected' : '' %>>Percentual (%)</option><option value="fixed" <%= f.discount_type === 'fixed' ? 'selected' : '' %>>Valor fixo (R$)</option></select></label>
+    <label>Valor do desconto <input type="text" name="discount_value" value="<%= f.discount_value || '' %>" required inputmode="decimal" placeholder="10 (%) ou 25,00 (R$)"></label>
+    <label>Válido a partir de <input type="date" name="valid_from" value="<%= f.valid_from || '' %>"></label>
+    <label>Válido até <input type="date" name="valid_until" value="<%= f.valid_until || '' %>"></label>
+    <label>Limite total de utilizações <small>vazio = ilimitado</small> <input type="number" min="1" name="max_uses" value="<%= f.max_uses == null ? '' : f.max_uses %>"></label>
+    <label>Pedido mínimo (R$) <input type="text" inputmode="decimal" name="min_order" value="<%= f.min_order || '' %>" placeholder="0,00"></label>
+    <div class="checks span2">
+      <label class="check"><input type="checkbox" name="is_active" <%= on('is_active') ? 'checked' : '' %>> Cupom ativo</label>
+      <label class="check"><input type="checkbox" name="single_use_per_phone" <%= on('single_use_per_phone') ? 'checked' : '' %>> Uso único por telefone (validado no servidor)</label>
+    </div>
+  </div>
+  <div class="actions"><button class="btn" type="submit">Salvar cupom</button><a class="btn btn--ghost" href="/admin/cupons">Voltar</a></div>
+</form>
+<% if (c) { %>
+<section class="block"><h2>Histórico de utilização (<%= usages.length %>)</h2>
+<% if (usages.length) { %><div class="scroll"><table class="tbl"><thead><tr><th>Data</th><th>Telefone</th><th>Pedido</th><th>Desconto</th><th>Uso</th></tr></thead><tbody>
+  <% usages.forEach(function (u) { %><tr><td><%= fmtDate(u.created_at) %></td><td><%= formatPhone(u.phone) %><br><small><%= u.customer_name %></small></td><td><a href="/admin/pedidos/<%= u.order_id %>"><%= u.order_code %></a><br><small><%= statusLabel[u.order_status] %></small></td><td><%= brl(u.discount_cents) %></td><td><span class="tag tag--<%= u.status === 'confirmed' ? 'completed' : u.status === 'reserved' ? 'pending' : 'cancelled' %>"><%= usageLabel[u.status] %></span></td></tr><% }) %>
+</tbody></table></div><% } else { %><p class="muted">Este cupom ainda não foi utilizado.</p><% } %></section>
+<section class="block"><form method="post" action="/admin/cupons/<%= c.id %>/excluir"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn--danger" type="submit" data-confirm="Excluir este cupom? Só é possível se nunca foi utilizado.">Excluir cupom</button></form></section>
+<% } %>
+<%- include('_foot') %>

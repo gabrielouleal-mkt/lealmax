@@ -1,0 +1,14 @@
+<%- include('_head', { title: 'Avaliações', active: 'avaliacoes' }) %>
+<nav class="tabs" aria-label="Filtrar avaliações">
+  <% [['pending', 'Pendentes'], ['approved', 'Aprovadas'], ['rejected', 'Rejeitadas']].forEach(function (t) { %><a href="/admin/avaliacoes?status=<%= t[0] %>" <%= st === t[0] ? 'aria-current=page' : '' %>><%= t[1] %> (<%= counts[t[0]] || 0 %>)</a><% }) %>
+</nav>
+<% if (rows.length) { %><ul class="revs"><% rows.forEach(function (r) { %><li>
+  <div class="rev__head"><strong><%= r.name %></strong><%- include('../partials/stars', { avg: r.rating, small: true }) %><span class="muted">em <a href="/produto/<%= r.product_slug %>" target="_blank" rel="noopener"><%= r.product_name %></a> · <%= fmtDate(r.created_at) %></span></div>
+  <p><%= r.comment %></p>
+  <div class="inline">
+    <% if (st !== 'approved') { %><form method="post" action="/admin/avaliacoes/<%= r.id %>/aprovar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="from" value="<%= st %>"><button class="btn btn--sm" type="submit">Aprovar</button></form><% } %>
+    <% if (st !== 'rejected') { %><form method="post" action="/admin/avaliacoes/<%= r.id %>/rejeitar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="from" value="<%= st %>"><button class="btn btn--sm btn--ghost" type="submit">Rejeitar</button></form><% } %>
+    <form method="post" action="/admin/avaliacoes/<%= r.id %>/excluir"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="from" value="<%= st %>"><button class="linkbtn danger" type="submit" data-confirm="Excluir esta avaliação?">Excluir</button></form>
+  </div></li><% }) %></ul>
+<% } else { %><p class="muted">Nenhuma avaliação nesta lista.</p><% } %>
+<%- include('_foot') %>

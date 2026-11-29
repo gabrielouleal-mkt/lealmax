@@ -1,0 +1,5 @@
+<% const n = Math.round(locals.avg || 0); %>
+<span class="stars<%= locals.small ? ' stars--sm' : '' %>" role="img" aria-label="Nota <%= locals.avg || 0 %> de 5">
+  <% for (let i = 1; i <= 5; i++) { %><svg class="i star<%= i <= n ? ' is-on' : '' %>"><use href="#i-star"/></svg><% } %>
+  <% if (locals.count) { %><span class="stars__n">(<%= locals.count %>)</span><% } %>
+</span>

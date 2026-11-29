@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> · Painel <%= settings.store_name %></title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="admin">
+<%- include('../partials/icons') %>
+<% const nav = [['', 'Dashboard'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['cupons', 'Cupons'], ['avaliacoes', 'Avaliações'], ['banners', 'Banners'], ['configuracoes', 'Configurações']]; %>
+<div class="shell">
+  <aside class="side">
+    <a class="side__brand" href="/admin"><%= settings.store_name %> <small>painel</small></a>
+    <nav class="side__nav" aria-label="Painel">
+      <% nav.forEach(function (n) { %><a href="/admin/<%= n[0] %>" <%= (locals.active || '') === n[0] ? 'aria-current=page' : '' %>><%= n[1] %></a><% }) %>
+    </nav>
+    <div class="side__foot">
+      <a href="/" target="_blank" rel="noopener">Ver loja</a>
+      <a href="/admin/conta">Minha conta</a>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn" type="submit">Sair</button></form>
+    </div>
+  </aside>
+  <main class="content" id="main">
+    <h1 class="content__title"><%= title %></h1>
+    <% flashes.forEach(function (f) { %><p class="notice notice--<%= f.type %>" role="status"><%= f.msg %></p><% }) %>

@@ -1,0 +1,25 @@
+<%- include('_head', { title: 'Categorias', active: 'categorias' }) %>
+<form class="form form--row" method="post" action="/admin/categorias">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>Nova categoria <input type="text" name="name" required maxlength="80" placeholder="Nome"></label>
+  <label>Subcategoria de
+    <select name="parent_id"><option value="">— (categoria principal)</option><% cats.filter((c) => !c.parent_id).forEach(function (c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></label>
+  <label>Ordem <input class="w-sm" type="number" name="sort_order" value="0"></label>
+  <label class="check"><input type="checkbox" name="is_featured"> Destacar na home</label>
+  <button class="btn" type="submit">Criar</button>
+</form>
+<p class="muted">A ordem define a exibição no menu e na home (menor número primeiro). Há dois níveis: categoria e subcategoria.</p>
+<div class="scroll"><table class="tbl">
+  <thead><tr><th>Nome</th><th>Pertence a</th><th>Ordem</th><th>Home</th><th>Ativa</th><th></th></tr></thead>
+  <tbody>
+  <% cats.forEach(function (c) { %><tr>
+    <form method="post" action="/admin/categorias/<%= c.id %>" id="c<%= c.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form>
+    <td><input form="c<%= c.id %>" type="text" name="name" value="<%= c.name %>" required maxlength="80" aria-label="Nome" class="<%= c.parent_id ? 'indent' : '' %>"></td>
+    <td><select form="c<%= c.id %>" name="parent_id" aria-label="Categoria pai"><option value="">—</option><% cats.filter((p) => !p.parent_id && p.id !== c.id).forEach(function (p) { %><option value="<%= p.id %>" <%= c.parent_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></td>
+    <td><input form="c<%= c.id %>" class="w-sm" type="number" name="sort_order" value="<%= c.sort_order %>" aria-label="Ordem"></td>
+    <td><input form="c<%= c.id %>" type="checkbox" name="is_featured" <%= c.is_featured ? 'checked' : '' %> aria-label="Destacar na home"></td>
+    <td><input form="c<%= c.id %>" type="checkbox" name="is_active" <%= c.is_active ? 'checked' : '' %> aria-label="Ativa"></td>
+    <td class="nowrap"><button form="c<%= c.id %>" class="btn btn--sm" type="submit">Salvar</button>
+      <button form="c<%= c.id %>" formaction="/admin/categorias/<%= c.id %>/excluir" class="linkbtn danger" type="submit" data-confirm="Excluir a categoria '<%= c.name %>'? Os produtos ficam sem categoria.">Excluir</button></td>
+  </tr><% }) %></tbody></table></div>
+<%- include('_foot') %>

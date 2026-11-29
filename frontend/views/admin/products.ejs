@@ -1,0 +1,22 @@
+<%- include('_head', { title: 'Produtos', active: 'produtos' }) %>
+<div class="toolbar">
+  <form class="inline" method="get"><input type="search" name="q" value="<%= q %>" placeholder="Buscar nome ou SKU" aria-label="Buscar">
+    <select name="status" aria-label="Filtrar status"><option value="">Todos</option><option value="ativo" <%= st === 'ativo' ? 'selected' : '' %>>Ativos</option><option value="inativo" <%= st === 'inativo' ? 'selected' : '' %>>Inativos</option><option value="baixo" <%= st === 'baixo' ? 'selected' : '' %>>Estoque baixo</option></select>
+    <button class="btn btn--ghost" type="submit">Filtrar</button></form>
+  <a class="btn" href="/admin/produtos/novo">Novo produto</a>
+</div>
+<% if (rows.length) { %>
+<div class="scroll"><table class="tbl">
+  <thead><tr><th></th><th>Produto</th><th>Preço</th><th>Estoque</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (p) { %><tr>
+    <td class="thumb"><% if (p.image) { %><img src="<%= thumb(p.image) %>" alt="" width="48" height="48"><% } %></td>
+    <td><a href="/admin/produtos/<%= p.id %>"><strong><%= p.name %></strong></a><br><small><%= p.sku || 'sem SKU' %> · <%= p.category_name || 'sem categoria' %><%= p.is_featured ? ' · destaque' : '' %></small></td>
+    <td><%= brl(p.promo_price_cents != null && p.promo_price_cents < p.price_cents ? p.promo_price_cents : p.price_cents) %><% if (p.promo_price_cents != null && p.promo_price_cents < p.price_cents) { %><br><small><s><%= brl(p.price_cents) %></s></small><% } %></td>
+    <td><form class="inline" method="post" action="/admin/produtos/<%= p.id %>/estoque"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input class="w-sm" type="number" min="0" name="stock" value="<%= p.stock %>" aria-label="Estoque de <%= p.name %>"><button class="linkbtn" type="submit">Salvar</button></form></td>
+    <td><form method="post" action="/admin/produtos/<%= p.id %>/ativo"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="tag tag--btn <%= p.is_active ? 'tag--completed' : 'tag--cancelled' %>" type="submit" title="Alternar"><%= p.is_active ? 'Ativo' : 'Inativo' %></button></form></td>
+    <td><a href="/admin/produtos/<%= p.id %>">Editar</a></td>
+  </tr><% }) %></tbody></table></div>
+<%- include('../partials/pager', { page: page, pages: pages, base: '/admin/produtos', qs: qs }) %>
+<% } else { %><p class="muted">Nenhum produto encontrado. <a href="/admin/produtos/novo">Cadastre o primeiro produto.</a></p><% } %>
+<%- include('_foot') %>

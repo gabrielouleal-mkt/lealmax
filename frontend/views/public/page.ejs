@@ -1,0 +1,7 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="main" class="container page page--narrow">
+  <h1 class="page__title"><%= heading %></h1>
+  <div class="prose prose--page"><% String(body).split(/\n{2,}/).forEach(function (blk) { const lines = blk.split('\n'); if (lines.length > 1 && lines[0].length < 60 && !/[.:]$/.test(lines[0])) { %><h2><%= lines[0] %></h2><p><%= lines.slice(1).join(' ') %></p><% } else { %><p><%= blk %></p><% } }) %></div>
+</main>
+<%- include('../partials/footer') %>

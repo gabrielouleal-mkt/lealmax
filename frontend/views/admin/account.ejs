@@ -1,0 +1,18 @@
+<%- include('_head', { title: 'Minha conta', active: '' }) %>
+<p class="muted">Conectado como <strong><%= admin.email %></strong>.</p>
+<% if (mode === 'supabase') { %>
+<div class="block"><h2>Senha</h2>
+  <p>O login do painel é feito pelo <strong>Supabase</strong>. Para trocar ou recuperar a senha, abra o projeto no supabase.com, vá em <strong>Authentication → Users</strong>, localize seu e-mail e use a opção de redefinir a senha.</p>
+  <p class="muted small">Só os e-mails listados em <code>ADMIN_EMAILS</code> na hospedagem conseguem entrar no painel.</p></div>
+<% } else { %>
+<% if (error) { %><p class="notice notice--error" role="alert"><%= error %></p><% } %>
+<form class="form form--narrow" method="post" action="/admin/conta">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <h2>Alterar senha</h2>
+  <label>Senha atual <input type="password" name="current" required autocomplete="current-password"></label>
+  <label>Nova senha <small>mínimo de 10 caracteres</small> <input type="password" name="next" required minlength="10" autocomplete="new-password"></label>
+  <label>Confirmar nova senha <input type="password" name="confirm" required minlength="10" autocomplete="new-password"></label>
+  <div class="actions"><button class="btn" type="submit">Alterar senha</button></div>
+</form>
+<% } %>
+<%- include('_foot') %>

@@ -1,0 +1,30 @@
+# Blueprint do Render (https://render.com). Requer plano com disco persistente.
+services:
+  - type: web
+    name: leal-max
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node backend/src/server.js
+    healthCheckPath: /robots.txt
+    disk:
+      name: leal-max-data
+      mountPath: /var/data
+      sizeGB: 2
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        value: file:/var/data/leal-max.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SITE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

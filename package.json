@@ -1,0 +1,37 @@
+{
+  "name": "leal-max",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LEAL MAX — e-commerce multicategorias (Node.js + Express). Netlify + Supabase, ou servidor próprio com SQLite.",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "dev": "node --watch backend/src/server.js",
+    "migrate": "node database/migrate.js",
+    "seed": "node database/seed.js",
+    "admin:create": "node database/create-admin.js",
+    "test": "node tests/smoke.js",
+    "test:pg": "TEST_PG=postgres://postgres:SENHA@127.0.0.1:5432/postgres node tests/smoke.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "serverless-http": "^4.0.0",
+    "sharp": "^0.35.5"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
+  }
+}

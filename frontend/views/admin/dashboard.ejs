@@ -1,0 +1,28 @@
+<%- include('_head', { title: 'Dashboard', active: '' }) %>
+<div class="stats">
+  <a class="stat" href="/admin/pedidos"><span>Total de pedidos</span><strong><%= o.total %></strong></a>
+  <a class="stat stat--warn" href="/admin/pedidos?status=pending"><span>Pendentes</span><strong><%= o.pending %></strong></a>
+  <a class="stat" href="/admin/pedidos?status=completed"><span>Concluídos</span><strong><%= o.completed %></strong></a>
+  <a class="stat" href="/admin/produtos"><span>Produtos cadastrados</span><strong><%= prod.total %></strong><small><%= prod.active %> ativos</small></a>
+  <a class="stat <%= low.length ? 'stat--warn' : '' %>" href="/admin/produtos?status=baixo"><span>Estoque baixo (≤ <%= th %>)</span><strong><%= low.length %></strong></a>
+  <a class="stat" href="/admin/cupons"><span>Cupons utilizados</span><strong><%= (u.confirmed ? u.confirmed.n : 0) %></strong><small><%= u.reserved ? u.reserved.n : 0 %> reservados</small></a>
+</div>
+<div class="stats">
+  <div class="stat"><span>Vendas confirmadas (total)</span><strong><%= brl(rev.total) %></strong><small><%= rev.n %> pedidos</small></div>
+  <div class="stat"><span>Vendas no mês</span><strong><%= brl(month.total) %></strong><small><%= month.n %> pedidos</small></div>
+  <div class="stat"><span>Ticket médio</span><strong><%= brl(avg) %></strong></div>
+  <div class="stat"><span>Descontos de cupom confirmados</span><strong><%= brl(u.confirmed ? u.confirmed.cents : 0) %></strong></div>
+</div>
+<% if (pendingReviews) { %><p class="notice notice--error"><a href="/admin/avaliacoes">Há <%= pendingReviews %> avaliação(ões) aguardando moderação.</a></p><% } %>
+<div class="cols">
+  <section><h2>Pedidos recentes</h2>
+    <% if (recent.length) { %><table class="tbl"><thead><tr><th>Pedido</th><th>Cliente</th><th>Total</th><th>Status</th></tr></thead><tbody>
+      <% recent.forEach(function (r) { %><tr><td><a href="/admin/pedidos/<%= r.id %>"><%= r.code %></a><br><small><%= fmtDate(r.created_at) %></small></td><td><%= r.customer_name %></td><td><%= brl(r.total_cents) %></td><td><span class="tag tag--<%= r.status %>"><%= statusLabel[r.status] %></span></td></tr><% }) %>
+    </tbody></table><% } else { %><p class="muted">Nenhum pedido ainda.</p><% } %></section>
+  <section><h2>Estoque baixo</h2>
+    <% if (low.length) { %><table class="tbl"><tbody><% low.forEach(function (p) { %><tr><td><a href="/admin/produtos/<%= p.id %>"><%= p.name %></a><br><small><%= p.sku || '' %></small></td><td class="num"><strong><%= p.stock %></strong> un.</td></tr><% }) %></tbody></table><% } else { %><p class="muted">Nenhum produto com estoque baixo.</p><% } %>
+    <h2>Mais vendidos (confirmados)</h2>
+    <% if (top.length) { %><table class="tbl"><tbody><% top.forEach(function (p) { %><tr><td><%= p.name %></td><td class="num"><%= p.qty %> un.</td></tr><% }) %></tbody></table><% } else { %><p class="muted">Ainda sem vendas confirmadas.</p><% } %>
+  </section>
+</div>
+<%- include('_foot') %>

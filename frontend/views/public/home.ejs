@@ -1,0 +1,73 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="main">
+
+  <% if (banners.length) { %>
+  <section class="hero" data-slider aria-roledescription="carrossel" aria-label="Destaques">
+    <% banners.forEach(function (b, i) { %>
+    <div class="slide<%= i === 0 ? ' is-active' : '' %>" <%= i === 0 ? '' : 'hidden' %>>
+      <div class="slide__text">
+        <h1 class="slide__title"><%= b.title %></h1>
+        <% if (b.subtitle) { %><p><%= b.subtitle %></p><% } %>
+        <% if (b.link_url) { %><a class="btn btn--light" href="<%= b.link_url %>"><%= b.button_text || 'Ver mais' %></a><% } %>
+      </div>
+      <img class="slide__img" src="<%= b.image_path %>" alt="" width="1200" height="600" <%= i === 0 ? 'fetchpriority=high' : 'loading=lazy' %>>
+    </div>
+    <% }) %>
+    <% if (banners.length > 1) { %>
+    <div class="hero__dots" role="group" aria-label="Escolher destaque">
+      <% banners.forEach(function (b, i) { %><button type="button" data-dot="<%= i %>" aria-label="Destaque <%= i + 1 %>" aria-current="<%= i === 0 %>"></button><% }) %>
+    </div>
+    <% } %>
+  </section>
+  <% } else { %>
+  <section class="hero hero--brand">
+    <div class="container hero__brand">
+      <h1 class="sr-only"><%= settings.store_name %> — <%= settings.slogan %></h1>
+      <img class="hero__logo" src="/assets/img/logo.webp" alt="" width="1100" height="733" fetchpriority="high">
+      <p>Eletrônicos, casa e decoração, acessórios, presentes e utilidades em um só lugar.</p>
+      <a class="btn" href="/loja">Ver todos os produtos</a>
+    </div>
+  </section>
+  <% } %>
+
+  <% if (featuredCats.length) { %>
+  <section class="section" aria-labelledby="cats">
+    <div class="container">
+      <div class="section__head"><h2 id="cats">Categorias</h2></div>
+      <ul class="cats">
+        <% featuredCats.forEach(function (c) { %><li><a href="/categoria/<%= c.slug %>"><span><%= c.name %></span><svg class="i"><use href="#i-chevron"/></svg></a></li><% }) %>
+      </ul>
+    </div>
+  </section>
+  <% } %>
+
+  <%- include('../partials/product-section', { id: 'best', title: 'Mais vendidos', items: best, href: '/loja' }) %>
+  <%- include('../partials/product-section', { id: 'offers', title: 'Ofertas', items: offers }) %>
+  <%- include('../partials/product-section', { id: 'featured', title: 'Produtos em destaque', items: featured }) %>
+  <%- include('../partials/product-section', { id: 'news', title: 'Novidades', items: news, href: '/loja?ordem=new' }) %>
+
+  <% if (!best.length && !offers.length && !featured.length && !news.length) { %>
+  <section class="section"><div class="container empty"><h2>Os produtos chegam em breve</h2><p>Estamos preparando o catálogo. Enquanto isso, fale com a gente pelo WhatsApp.</p><a class="btn" href="https://wa.me/<%= settings.whatsapp %>" target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a></div></section>
+  <% } %>
+
+  <%- include('../partials/partner') %>
+
+  <% if (reviews.length) { %>
+  <section class="section" aria-labelledby="reviews">
+    <div class="container">
+      <div class="section__head"><h2 id="reviews">O que dizem nossos clientes</h2></div>
+      <div class="quotes">
+        <% reviews.forEach(function (r) { %>
+        <figure class="quote">
+          <%- include('../partials/stars', { avg: r.rating, small: true }) %>
+          <blockquote><%= r.comment %></blockquote>
+          <figcaption><strong><%= r.name %></strong> sobre <a href="/produto/<%= r.product_slug %>"><%= r.product_name %></a></figcaption>
+        </figure>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

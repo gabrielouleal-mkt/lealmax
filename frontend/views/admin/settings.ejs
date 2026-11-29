@@ -1,0 +1,28 @@
+<%- include('_head', { title: 'Configurações', active: 'configuracoes' }) %>
+<% errors.forEach(function (e) { %><p class="notice notice--error" role="alert"><%= e %></p><% }) %>
+<form class="form" method="post" action="/admin/configuracoes" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <h2>Loja</h2>
+  <div class="form__grid">
+    <label>Nome da loja <input type="text" name="store_name" value="<%= settings.store_name %>" required maxlength="60"></label>
+    <label>Slogan <input type="text" name="slogan" value="<%= settings.slogan %>" maxlength="120"></label>
+    <label>WhatsApp dos pedidos <small>com DDD; recebe as mensagens de pedido</small> <input type="tel" name="whatsapp" value="<%= formatPhone(settings.whatsapp) || settings.whatsapp %>" required></label>
+    <label>Instagram <small>@usuario ou endereço completo</small> <input type="text" name="instagram" value="<%= settings.instagram %>"></label>
+    <label>E-mail de contato <input type="email" name="contact_email" value="<%= settings.contact_email %>"></label>
+    <label>Alerta de estoque baixo (unidades) <input type="number" min="0" name="low_stock_threshold" value="<%= settings.low_stock_threshold %>"></label>
+    <label class="span2">Logotipo <small>PNG com fundo transparente é o ideal. Sem um logotipo próprio enviado aqui, o site usa a logo padrão da LEAL MAX.</small>
+      <% if (settings.logo_path) { %><img class="logo-prev" src="<%= settings.logo_path %>" alt="Logotipo atual" height="48"><label class="check"><input type="checkbox" name="remove_logo"> Voltar à logo padrão</label><% } %>
+      <input type="file" data-resize name="logo" accept="image/jpeg,image/png,image/webp"></label>
+    <label class="span2">Informações institucionais <small>página "Sobre"</small> <textarea name="about" rows="5"><%= settings.about %></textarea></label>
+    <label class="span2">Descrição para o Google <small>até 300 caracteres</small> <textarea name="seo_description" rows="2" maxlength="300"><%= settings.seo_description %></textarea></label>
+  </div>
+  <h2>Marca parceira — LEAL ESSENCE</h2>
+  <div class="form__grid">
+    <label class="check span2"><input type="checkbox" name="partner_enabled" <%= settings.partner_enabled === '1' || settings.partner_enabled === 'on' ? 'checked' : '' %>> Exibir a seção "Procurando perfumes?" na página inicial</label>
+    <label class="span2">Endereço do site da LEAL ESSENCE <input type="url" name="partner_url" value="<%= settings.partner_url %>" placeholder="https://"></label>
+  </div>
+  <h2>Privacidade (LGPD)</h2>
+  <label>Texto da Política de Privacidade <small>título de seção em uma linha sozinha; separe blocos com linha em branco</small> <textarea name="privacy_text" rows="14"><%= settings.privacy_text %></textarea></label>
+  <div class="actions"><button class="btn" type="submit">Salvar configurações</button></div>
+</form>
+<%- include('_foot') %>

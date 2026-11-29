@@ -1,0 +1,11 @@
+<% if (items && items.length) { %>
+<section class="section" aria-labelledby="<%= id %>">
+  <div class="container">
+    <div class="section__head">
+      <h2 id="<%= id %>"><%= title %></h2>
+      <% if (locals.href) { %><a class="link" href="<%= href %>">Ver todos <svg class="i"><use href="#i-chevron"/></svg></a><% } %>
+    </div>
+    <div class="grid"><% items.forEach(function (p) { %><%- include('product-card', { p: p }) %><% }) %></div>
+  </div>
+</section>
+<% } %>

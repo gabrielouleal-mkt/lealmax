@@ -1,0 +1,11 @@
+<%- include('_head', { title: 'Cupons', active: 'cupons' }) %>
+<div class="toolbar"><span class="muted">Reservado = pedido pendente. Definitivo = venda confirmada.</span><a class="btn" href="/admin/cupons/novo">Novo cupom</a></div>
+<div class="scroll"><table class="tbl"><thead><tr><th>Código</th><th>Desconto</th><th>Regras</th><th>Usos</th><th>Status</th><th></th></tr></thead><tbody>
+<% rows.forEach(function (c) { %><tr>
+  <td><a href="/admin/cupons/<%= c.id %>"><strong><%= c.code %></strong></a><br><small><%= c.description %></small></td>
+  <td><%= c.discount_type === 'percent' ? c.discount_value + '%' : brl(c.discount_value) %></td>
+  <td><small><%= c.single_use_per_phone ? 'Uso único por telefone' : 'Sem limite por telefone' %><br><%= c.max_uses ? 'Limite: ' + c.max_uses : 'Sem limite total' %><%= c.valid_until ? ' · até ' + fmtDay(c.valid_until) : '' %></small></td>
+  <td><%= c.confirmed %> definitivos<br><small><%= c.reserved %> reservados</small></td>
+  <td><form method="post" action="/admin/cupons/<%= c.id %>/ativo"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="tag tag--btn <%= c.is_active ? 'tag--completed' : 'tag--cancelled' %>" type="submit" title="Alternar"><%= c.is_active ? 'Ativo' : 'Inativo' %></button></form></td>
+  <td><a href="/admin/cupons/<%= c.id %>">Editar</a></td></tr><% }) %></tbody></table></div>
+<%- include('_foot') %>

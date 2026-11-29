@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="main" class="container page" data-cart-root>
+  <h1 class="page__title">Seu carrinho</h1>
+  <div class="cart" data-cart>
+    <div class="cart__main">
+      <p class="muted" data-cart-loading>Carregando carrinho…</p>
+      <div data-cart-empty hidden class="empty"><h2>Seu carrinho está vazio</h2><p>Escolha produtos na loja para montar seu pedido.</p><a class="btn" href="/loja">Ver produtos</a></div>
+      <ul class="lines" data-cart-lines></ul>
+      <p class="notice notice--error" data-cart-warn hidden></p>
+
+      <form class="checkout" data-checkout novalidate hidden>
+        <h2>Seus dados</h2>
+        <label>Nome completo <input type="text" name="name" required minlength="2" maxlength="80" autocomplete="name"></label>
+        <label>Telefone com DDD (WhatsApp) <input type="tel" name="phone" required inputmode="tel" autocomplete="tel" placeholder="(45) 99999-9999" maxlength="20"></label>
+        <fieldset class="radios"><legend>Como deseja receber?</legend>
+          <label><input type="radio" name="delivery" value="combinar" checked> Combinar pelo WhatsApp</label>
+          <label><input type="radio" name="delivery" value="entrega"> Entrega no meu endereço</label>
+        </fieldset>
+        <label data-address-box hidden>Endereço de entrega <textarea name="address" rows="3" maxlength="300" placeholder="Rua, número, bairro, cidade, CEP"></textarea></label>
+        <label>Observações (opcional) <textarea name="notes" rows="2" maxlength="300"></textarea></label>
+        <label class="check check--top"><input type="checkbox" name="consent" value="1" required> <span>Li e aceito a <a href="/privacidade" target="_blank">Política de Privacidade</a> e autorizo o uso dos meus dados para atender este pedido.</span></label>
+        <p class="notice notice--error" data-checkout-error role="alert" hidden></p>
+        <button class="btn btn--wa btn--block" type="submit" data-checkout-btn><svg class="i"><use href="#i-whatsapp"/></svg> FINALIZAR PEDIDO PELO WHATSAPP</button>
+        <p class="muted small">Seu pedido é registrado e depois abrimos o WhatsApp com a mensagem pronta. O pagamento é combinado direto com a loja.</p>
+      </form>
+      <div class="done" data-done hidden role="status">
+        <h2>Pedido registrado</h2>
+        <p>Código <strong data-done-code></strong>. Estamos abrindo o WhatsApp para você enviar a mensagem.</p>
+        <a class="btn btn--wa" data-done-link href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+      </div>
+    </div>
+
+    <aside class="cart__side" data-cart-side hidden aria-labelledby="sum">
+      <h2 id="sum">Resumo</h2>
+      <form class="coupon" data-coupon novalidate>
+        <label for="coupon">Cupom de desconto</label>
+        <div class="coupon__row"><input id="coupon" type="text" name="code" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Digite o código"><button class="btn btn--ghost" type="submit">Aplicar</button></div>
+        <p class="coupon__msg" data-coupon-msg role="status" aria-live="polite"></p>
+      </form>
+      <dl class="totals">
+        <div><dt>Subtotal</dt><dd data-subtotal></dd></div>
+        <div data-discount-row hidden><dt>Desconto <span data-coupon-code></span> <button type="button" class="linkbtn" data-coupon-remove>remover</button></dt><dd class="ok" data-discount></dd></div>
+        <div class="totals__total"><dt>Total</dt><dd data-total></dd></div>
+      </dl>
+    </aside>
+  </div>
+</main>
+<%- include('../partials/footer') %>

@@ -1,0 +1,16 @@
+<article class="card">
+  <a class="card__media" href="/produto/<%= p.slug %>" tabindex="-1" aria-hidden="true">
+    <% if (p.image) { %><img src="<%= thumb(p.image) %>" alt="" loading="lazy" width="480" height="480"><% } else { %><span class="card__noimg">Sem imagem</span><% } %>
+    <% if (p.stock <= 0) { %><span class="badge badge--out">Esgotado</span><% } else if (p.on_sale) { %><span class="badge">-<%= discountPct(p) %>%</span><% } %>
+  </a>
+  <div class="card__body">
+    <% if (p.category_name) { %><p class="card__cat"><%= p.category_name %></p><% } %>
+    <h3 class="card__title"><a href="/produto/<%= p.slug %>"><%= p.name %></a></h3>
+    <% if (p.rating_count) { %><%- include('stars', { avg: p.rating_avg, count: p.rating_count, small: true }) %><% } %>
+    <p class="price">
+      <% if (p.on_sale) { %><s><%= brl(p.price_cents) %></s><% } %>
+      <strong><%= brl(p.eff_price_cents) %></strong>
+    </p>
+    <button class="btn btn--block" type="button" data-add-to-cart="<%= p.id %>" <%= p.stock <= 0 ? 'disabled' : '' %>><%= p.stock <= 0 ? 'Indisponível' : 'Adicionar ao carrinho' %></button>
+  </div>
+</article>

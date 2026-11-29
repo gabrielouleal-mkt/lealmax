@@ -1,0 +1,7 @@
+<% if (pages > 1) { const link = (n) => `${base}?${qs ? qs + '&' : ''}pagina=${n}`; %>
+<nav class="pager" aria-label="Paginação">
+  <% if (page > 1) { %><a href="<%= link(page - 1) %>" rel="prev">Anterior</a><% } %>
+  <span>Página <%= page %> de <%= pages %></span>
+  <% if (page < pages) { %><a href="<%= link(page + 1) %>" rel="next">Próxima</a><% } %>
+</nav>
+<% } %>

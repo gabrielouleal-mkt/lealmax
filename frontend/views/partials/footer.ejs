@@ -1,0 +1,36 @@
+<footer class="site-footer">
+  <div class="container footer__grid">
+    <div>
+      <p class="footer__brand"><%= settings.store_name %></p>
+      <p class="footer__slogan"><%= settings.slogan %></p>
+    </div>
+    <div>
+      <h2 class="footer__h">Loja</h2>
+      <ul>
+        <li><a href="/loja">Todos os produtos</a></li>
+        <li><a href="/carrinho">Carrinho</a></li>
+        <li><a href="/sobre">Sobre nós</a></li>
+        <li><a href="/privacidade">Política de privacidade</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="footer__h">Contato</h2>
+      <ul>
+        <li><a href="https://wa.me/<%= settings.whatsapp %>" target="_blank" rel="noopener noreferrer"><svg class="i"><use href="#i-whatsapp"/></svg> <%= formatPhone(settings.whatsapp) %></a></li>
+        <% if (settings.instagram) { %><li><a href="<%= settings.instagram %>" target="_blank" rel="noopener noreferrer"><svg class="i"><use href="#i-instagram"/></svg> Instagram</a></li><% } %>
+        <% if (settings.contact_email) { %><li><a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a></li><% } %>
+      </ul>
+    </div>
+    <% if (settings.partner_enabled === '1' && settings.partner_url) { %>
+    <div>
+      <h2 class="footer__h">Marca parceira</h2>
+      <ul><li><a href="<%= settings.partner_url %>" target="_blank" rel="noopener noreferrer">LEAL ESSENCE <svg class="i"><use href="#i-arrow"/></svg></a></li></ul>
+    </div>
+    <% } %>
+  </div>
+  <div class="container footer__legal">© <%= new Date().getFullYear() %> <%= settings.store_name %>. Pedidos finalizados pelo WhatsApp.</div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/assets/js/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Painel <%= settings.store_name %></title><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/css/admin.css"></head>
+<body class="admin admin--login">
+<main class="login">
+  <h1><%= settings.store_name %></h1><p class="muted">Painel administrativo</p>
+  <% if (error) { %><p class="notice notice--error" role="alert"><%= error %></p><% } %>
+  <form method="post" action="/admin/login" autocomplete="on">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>E-mail <input type="email" name="email" value="<%= email %>" required autocomplete="username" autofocus></label>
+    <label>Senha <input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+</main></body></html>
