@@ -1,20 +1,24 @@
 'use strict';
-const fs = require('fs');
-const config = require('./config');
-const { connect } = require('../../database');
-const { migrate } = require('../../database/migrate');
-const { seed } = require('../../database/seed');
-const { createApp } = require('./app');
+// Função única da Netlify: executa todo o site (Express) sob demanda.
+const serverless = require('serverless-http');
 
-(async () => {
-  const db = connect(config.databaseUrl);
-  if (config.autoMigrate) {
-    await migrate(db);
-    await seed(db, config, require('./repositories/settings')(db));
+let ready;
+function init() {
+  const config = require('../../backend/src/config');
+  const { connect } = require('../../database');
+  const { createApp } = require('../../backend/src/app');
+  const app = createApp({ db: connect(config.databaseUrl), config });
+  return serverless(app, { basePath: '/.netlify/functions/server' });
+}
+
+exports.handler = async (event, context) => {
+  context.callbackWaitsForEmptyEventLoop = false;
+  try {
+    ready = ready || Promise.resolve().then(init);
+    return await (await ready)(event, context);
+  } catch (e) {
+    ready = null; // permite nova tentativa na próxima requisição
+    console.error('[netlify] falha ao iniciar:', e);
+    return { statusCode: 500, headers: { 'content-type': 'text/plain; charset=utf-8' }, body: 'Erro: ' + String((e && e.message) || e).slice(0, 400) };
   }
-  fs.mkdirSync(config.uploadDir, { recursive: true });
-  const app = createApp({ db, config });
-  const server = app.listen(config.port, () => console.log(`[LEAL MAX] no ar em ${config.siteUrl} (porta ${config.port})`));
-  const stop = () => server.close(() => { db.close(); process.exit(0); });
-  process.on('SIGTERM', stop); process.on('SIGINT', stop);
-})().catch((e) => { console.error(e); process.exit(1); });
+};
