@@ -7,8 +7,21 @@ const { csrfCheck } = require('../../middleware/security');
 
 function publicPart({ auth }) {
   const r = express.Router();
-  const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true,
-    handler: (req, res) => res.status(429).render('admin/login', { error: 'Muitas tentativas. Aguarde 15 minutos.', email: '' }) });
+ 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) =>
+    req.get('x-nf-client-connection-ip') || req.ip || 'unknown',
+  handler: (req, res) =>
+    res.status(429).render('admin/login', {
+      error: 'Muitas tentativas. Aguarde 15 minutos.',
+      email: ''
+    })
+});
 
   r.get('/login', (req, res) => res.render('admin/login', { error: null, email: '' }));
   r.post('/login', loginLimiter, wrap(async (req, res) => {
