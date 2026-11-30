@@ -109,7 +109,6 @@ console.log('[DEBUG ORIGIN]', {
   } catch {
     return res.status(403).json({ error: 'Origem inválida.' });
   }
-}
 
 /** Token CSRF por sessão. */
 function csrfToken(req) {
