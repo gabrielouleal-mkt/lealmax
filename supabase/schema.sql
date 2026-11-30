@@ -1,7 +1,7 @@
--- LEAL MAX — cole TUDO isto no Supabase: SQL Editor > New query > Run. Pode rodar mais de uma vez sem problema.
--- LEAL MAX — esquema inicial (PostgreSQL / Supabase).
--- Convenções portáveis para PostgreSQL: valores em centavos (INTEGER), datas em TEXT ISO-8601 (geradas pela aplicação),
--- booleanos como INTEGER 0/1, índice único parcial para a regra do cupom.
+
+-- LEAL MAX — esquema completo PostgreSQL / Supabase.
+-- Valores monetários em centavos. Datas em TEXT ISO-8601.
+-- Integração Bling: tokens cifrados pela aplicação antes de serem gravados.
 
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -30,10 +30,16 @@ CREATE TABLE IF NOT EXISTS products (
   is_featured INTEGER NOT NULL DEFAULT 0,
   coupon_eligible INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  bling_product_id BIGINT
 );
+
 CREATE INDEX IF NOT EXISTS ix_products_active ON products(is_active, created_at);
 CREATE INDEX IF NOT EXISTS ix_products_category ON products(category_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_products_bling_id
+ON products (bling_product_id)
+WHERE bling_product_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS product_images (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -47,7 +53,7 @@ CREATE INDEX IF NOT EXISTS ix_images_product ON product_images(product_id, sort_
 CREATE TABLE IF NOT EXISTS customers (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name TEXT NOT NULL,
-  phone TEXT NOT NULL UNIQUE,           -- normalizado: 55 + DDD + número
+  phone TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL
 );
 
@@ -66,7 +72,7 @@ CREATE TABLE IF NOT EXISTS orders (
   coupon_code TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','confirmed','shipped','completed','cancelled')),
-  consent_at TEXT NOT NULL,             -- registro do aceite da política de privacidade (LGPD)
+  consent_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -77,7 +83,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
-  name TEXT NOT NULL,                   -- snapshot do nome/preço no momento do pedido
+  name TEXT NOT NULL,
   sku TEXT,
   unit_price_cents INTEGER NOT NULL,
   quantity INTEGER NOT NULL CHECK (quantity > 0)
@@ -89,12 +95,13 @@ CREATE TABLE IF NOT EXISTS coupons (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
   description TEXT NOT NULL DEFAULT '',
-  discount_type TEXT NOT NULL DEFAULT 'percent' CHECK (discount_type IN ('percent','fixed')),
-  discount_value INTEGER NOT NULL CHECK (discount_value > 0),   -- % inteiro ou centavos
+  discount_type TEXT NOT NULL DEFAULT 'percent'
+    CHECK (discount_type IN ('percent','fixed')),
+  discount_value INTEGER NOT NULL CHECK (discount_value > 0),
   is_active INTEGER NOT NULL DEFAULT 1,
   valid_from TEXT,
   valid_until TEXT,
-  max_uses INTEGER,                                              -- NULL = ilimitado
+  max_uses INTEGER,
   single_use_per_phone INTEGER NOT NULL DEFAULT 1,
   min_order_cents INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
@@ -105,15 +112,18 @@ CREATE TABLE IF NOT EXISTS coupon_usages (
   coupon_id INTEGER NOT NULL REFERENCES coupons(id) ON DELETE CASCADE,
   order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
   phone TEXT NOT NULL,
-  phone_key TEXT,                       -- = phone quando o cupom é de uso único por telefone; senão NULL
+  phone_key TEXT,
   discount_cents INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','confirmed','cancelled')),
+  status TEXT NOT NULL DEFAULT 'reserved'
+    CHECK (status IN ('reserved','confirmed','cancelled')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
--- Garantia no banco contra reutilização e corrida: só uma utilização ativa (reservada/confirmada) por cupom+telefone.
-CREATE UNIQUE INDEX IF NOT EXISTS ux_coupon_phone_active ON coupon_usages(coupon_id, phone_key)
-  WHERE status IN ('reserved','confirmed');
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_coupon_phone_active
+ON coupon_usages(coupon_id, phone_key)
+WHERE status IN ('reserved','confirmed');
+
 CREATE INDEX IF NOT EXISTS ix_usage_coupon ON coupon_usages(coupon_id, status);
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -122,7 +132,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   name TEXT NOT NULL,
   rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comment TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','approved','rejected')),
   created_at TEXT NOT NULL,
   moderated_at TEXT
 );
@@ -152,8 +163,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS ix_sessions_exp ON sessions(expires_at);
 
--- Segurança (LGPD): RLS ligado e SEM políticas = a API pública do Supabase não enxerga nada.
--- O site acessa o banco por conexão direta (servidor), que não é afetada.
+-- Conta Bling: uma conta conectada por instalação.
+-- Os tokens são armazenados cifrados pela aplicação.
+CREATE TABLE IF NOT EXISTS bling_accounts (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  access_token_encrypted TEXT NOT NULL,
+  refresh_token_encrypted TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Segurança: RLS habilitado e sem políticas públicas.
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_images ENABLE ROW LEVEL SECURITY;
@@ -166,21 +188,53 @@ ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE banners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bling_accounts ENABLE ROW LEVEL SECURITY;
 
--- ── Controle de migrações e dados iniciais ──────────────────────────────
-CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL);
+-- Controle de migrações.
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL
+);
 ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
-INSERT INTO schema_migrations(name, applied_at) VALUES ('001_init.sql', to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ON CONFLICT DO NOTHING;
 
+INSERT INTO schema_migrations(name, applied_at)
+VALUES ('001_init.sql', to_char(now() AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ON CONFLICT DO NOTHING;
+
+INSERT INTO schema_migrations(name, applied_at)
+VALUES ('002_bling.sql', to_char(now() AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ON CONFLICT DO NOTHING;
+
+-- Categorias iniciais.
 INSERT INTO categories(name, slug, sort_order, is_featured, created_at)
-SELECT v.name, v.slug, v.ord, 1, to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+SELECT v.name, v.slug, v.ord, 1,
+       to_char(now() AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
 FROM (VALUES
-  ('Eletrônicos e tecnologia','eletronicos-e-tecnologia',0),('Casa e decoração','casa-e-decoracao',1),('Acessórios','acessorios',2),
-  ('Presentes','presentes',3),('Utilidades','utilidades',4),('Novidades e oportunidades','novidades-e-oportunidades',5)
+  ('Eletrônicos e tecnologia','eletronicos-e-tecnologia',0),
+  ('Casa e decoração','casa-e-decoracao',1),
+  ('Acessórios','acessorios',2),
+  ('Presentes','presentes',3),
+  ('Utilidades','utilidades',4),
+  ('Novidades e oportunidades','novidades-e-oportunidades',5)
 ) AS v(name, slug, ord)
 WHERE NOT EXISTS (SELECT 1 FROM categories);
 
-INSERT INTO coupons(code, description, discount_type, discount_value, is_active, single_use_per_phone, created_at)
-SELECT 'NATAL10', 'Desconto de Natal: 10% (uso único por telefone)', 'percent', 10, 1, 1, to_char(now() at time zone 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
-WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'seed_coupons_v2') AND NOT EXISTS (SELECT 1 FROM coupons WHERE code = 'NATAL10');
-INSERT INTO settings(key, value) VALUES ('seed_coupons_v2', '1') ON CONFLICT DO NOTHING;
+-- Cupom inicial.
+INSERT INTO coupons(
+  code, description, discount_type, discount_value,
+  is_active, single_use_per_phone, created_at
+)
+SELECT
+  'NATAL10',
+  'Desconto de Natal: 10% (uso único por telefone)',
+  'percent',
+  10,
+  1,
+  1,
+  to_char(now() AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'seed_coupons_v2')
+  AND NOT EXISTS (SELECT 1 FROM coupons WHERE code = 'NATAL10');
+
+INSERT INTO settings(key, value)
+VALUES ('seed_coupons_v2', '1')
+ON CONFLICT DO NOTHING;
