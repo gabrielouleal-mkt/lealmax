@@ -24,8 +24,8 @@ const loginLimiter = rateLimit({
 });
 
   r.get('/login', (req, res) => res.render('admin/login', { error: null, email: '' }));
-  r.post('/login', loginLimiter, wrap(async (req, res) => {
-    const email = clean(req.body.email, 120).toLowerCase();
+r.post('/login', loginLimiter, csrfCheck, wrap(async (req, res) => {
+  const email = clean(req.body.email, 120).toLowerCase();
     const result = await auth.login(email, String(req.body.password || ''));
     if (!result.ok) return res.status(401).render('admin/login', { error: result.error, email });
     const u = result.user;
