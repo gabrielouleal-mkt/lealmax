@@ -97,6 +97,14 @@ function protectedPart({ db, settings, images, config, auth }) {
 
     const u = Object.fromEntries(usage.map((x) => [x.status, x]));
 
+    const statusLabel = {
+      pending: 'Pendente',
+      confirmed: 'Confirmado',
+      shipped: 'Enviado',
+      completed: 'Concluído',
+      cancelled: 'Cancelado'
+    };
+
     res.render('admin/dashboard', {
       o,
       rev,
@@ -107,6 +115,7 @@ function protectedPart({ db, settings, images, config, auth }) {
       u,
       top,
       recent,
+      statusLabel,
       pendingReviews: pendingReviews.n,
       avg: rev.n ? Math.round(rev.total / rev.n) : 0
     });
