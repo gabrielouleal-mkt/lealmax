@@ -1,11 +1,13 @@
-
 'use strict';
 
 const express = require('express');
 const crypto = require('crypto');
+const { clean, slugify, nowIso } = require('../../lib/util');
 
 const AUTHORIZE_URL = 'https://www.bling.com.br/Api/v3/oauth/authorize';
 const TOKEN_URL = 'https://api.bling.com.br/Api/v3/oauth/token';
+const API_URL = 'https://api.bling.com.br/Api/v3';
+const PAGE_SIZE = 100;
 
 module.exports = function blingRoutes(ctx) {
   const publicRouter = express.Router();
@@ -34,20 +36,48 @@ module.exports = function blingRoutes(ctx) {
       cipher.final()
     ]);
 
-    const tag = cipher.getAuthTag();
-
     return [
       iv.toString('base64'),
-      tag.toString('base64'),
+      cipher.getAuthTag().toString('base64'),
       encrypted.toString('base64')
     ].join('.');
   }
 
-  async function exchangeCode(code) {
-    const credentials = Buffer.from(
+  function decryptToken(value) {
+    const parts = String(value || '').split('.');
+    if (parts.length !== 3) {
+      throw new Error('Token armazenado em formato inválido.');
+    }
+
+    const key = Buffer.from(bling.tokenEncryptionKey, 'hex');
+    const iv = Buffer.from(parts[0], 'base64');
+    const tag = Buffer.from(parts[1], 'base64');
+    const encrypted = Buffer.from(parts[2], 'base64');
+
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+
+    return Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final()
+    ]).toString('utf8');
+  }
+
+  function basicAuthorization() {
+    return Buffer.from(
       `${bling.clientId}:${bling.clientSecret}`
     ).toString('base64');
+  }
 
+  async function readJson(response) {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  }
+
+  async function exchangeCode(code) {
     const body = new URLSearchParams({
       grant_type: 'authorization_code',
       code
@@ -56,7 +86,7 @@ module.exports = function blingRoutes(ctx) {
     const response = await fetch(TOKEN_URL, {
       method: 'POST',
       headers: {
-        Authorization: `Basic ${credentials}`,
+        Authorization: `Basic ${basicAuthorization()}`,
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: '1.0',
         'enable-jwt': '1'
@@ -64,13 +94,331 @@ module.exports = function blingRoutes(ctx) {
       body
     });
 
-    const data = await response.json();
+    const data = await readJson(response);
 
     if (!response.ok || !data.access_token || !data.refresh_token) {
       throw new Error('Não foi possível obter os tokens do Bling.');
     }
 
     return data;
+  }
+
+  async function refreshAccessToken(account) {
+    const refreshToken = decryptToken(account.refresh_token_encrypted);
+
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken
+    });
+
+    const response = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basicAuthorization()}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: '1.0',
+        'enable-jwt': '1'
+      },
+      body
+    });
+
+    const data = await readJson(response);
+
+    if (!response.ok || !data.access_token) {
+      throw new Error('Não foi possível renovar o acesso ao Bling. Reconecte sua conta.');
+    }
+
+    const now = new Date().toISOString();
+    const expiresAt = new Date(
+      Date.now() + Number(data.expires_in || 21600) * 1000
+    ).toISOString();
+
+    await db.run(
+      `UPDATE bling_accounts
+       SET access_token_encrypted = ?,
+           refresh_token_encrypted = ?,
+           expires_at = ?,
+           scope = ?,
+           updated_at = ?
+       WHERE id = 1`,
+      [
+        encryptToken(data.access_token),
+        encryptToken(data.refresh_token || refreshToken),
+        expiresAt,
+        data.scope || account.scope || '',
+        now
+      ]
+    );
+
+    return data.access_token;
+  }
+
+  async function getAccessToken(forceRefresh = false) {
+    const account = await db.get(
+      `SELECT access_token_encrypted, refresh_token_encrypted,
+              expires_at, scope
+       FROM bling_accounts
+       WHERE id = 1`
+    );
+
+    if (!account) {
+      throw new Error('A conta Bling não está conectada.');
+    }
+
+    const expiresAt = new Date(account.expires_at).getTime();
+
+    if (
+      !forceRefresh &&
+      Number.isFinite(expiresAt) &&
+      expiresAt > Date.now() + 60000
+    ) {
+      return decryptToken(account.access_token_encrypted);
+    }
+
+    return refreshAccessToken(account);
+  }
+
+  async function blingRequest(url, retry = true) {
+    const accessToken = await getAccessToken();
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+        'enable-jwt': '1'
+      }
+    });
+
+    if (response.status === 401 && retry) {
+      const newAccessToken = await getAccessToken(true);
+
+      const retryResponse = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${newAccessToken}`,
+          Accept: 'application/json',
+          'enable-jwt': '1'
+        }
+      });
+
+      const retryData = await readJson(retryResponse);
+
+      if (!retryResponse.ok) {
+        throw new Error(
+          retryData.error?.description ||
+          retryData.error?.message ||
+          'O Bling recusou a consulta dos produtos.'
+        );
+      }
+
+      return retryData;
+    }
+
+    const data = await readJson(response);
+
+    if (!response.ok) {
+      if (response.status === 403) {
+        throw new Error('O aplicativo não tem permissão para consultar produtos no Bling. Verifique os escopos autorizados.');
+      }
+
+      if (response.status === 429) {
+        throw new Error('O limite de consultas do Bling foi atingido. Aguarde um pouco e tente novamente.');
+      }
+
+      throw new Error(
+        data.error?.description ||
+        data.error?.message ||
+        `Erro ao consultar o Bling (HTTP ${response.status}).`
+      );
+    }
+
+    return data;
+  }
+
+  async function getProducts(page) {
+    const params = new URLSearchParams({
+      pagina: String(page),
+      limite: String(PAGE_SIZE)
+    });
+
+    const result = await blingRequest(
+      `${API_URL}/produtos?${params.toString()}`
+    );
+
+    if (Array.isArray(result.data)) return result.data;
+    if (Array.isArray(result.data?.data)) return result.data.data;
+    if (Array.isArray(result.data?.produtos)) return result.data.produtos;
+
+    return [];
+  }
+
+  async function uniqueProductSlug(base) {
+    let slug = slugify(base) || `produto-${Date.now()}`;
+    let number = 1;
+
+    while (
+      await db.get(
+        'SELECT 1 AS found FROM products WHERE slug = ?',
+        [slug]
+      )
+    ) {
+      slug = `${slugify(base) || 'produto'}-${++number}`;
+    }
+
+    return slug;
+  }
+
+  function productStock(product) {
+    const stock = product.estoque;
+
+    let value = 0;
+
+    if (stock && typeof stock === 'object') {
+      value =
+        stock.saldoVirtualTotal ??
+        stock.saldoFisicoTotal ??
+        stock.saldoVirtual ??
+        stock.saldoFisico ??
+        0;
+    } else {
+      value =
+        stock ??
+        product.saldoVirtualTotal ??
+        product.saldoFisicoTotal ??
+        0;
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number)
+      ? Math.max(0, Math.floor(number))
+      : 0;
+  }
+
+  async function importProduct(product) {
+    const blingId = Number(product.id);
+    const name = clean(product.nome, 160);
+    const sku = clean(product.codigo, 40) || null;
+    const price = Number(product.preco);
+
+    if (!Number.isSafeInteger(blingId) || blingId <= 0) {
+      return 'skipped';
+    }
+
+    if (name.length < 2 || !Number.isFinite(price) || price < 0) {
+      return 'skipped';
+    }
+
+    if (product.tipo && product.tipo !== 'P') {
+      return 'skipped';
+    }
+
+    const linked = await db.get(
+      'SELECT id FROM products WHERE bling_product_id = ?',
+      [blingId]
+    );
+
+    if (linked) return 'existing';
+
+    if (sku) {
+      const skuExists = await db.get(
+        'SELECT id FROM products WHERE sku = ?',
+        [sku]
+      );
+
+      if (skuExists) return 'existing';
+    }
+
+    const now = nowIso();
+    const priceCents = Math.round(price * 100);
+    const stock = productStock(product);
+    const shortDescription = clean(
+      product.descricaoCurta || '',
+      300
+    );
+    const description = String(
+      product.descricaoComplementar ||
+      product.descricao ||
+      ''
+    ).trim().slice(0, 8000);
+
+    const active = product.situacao === 'I' ? 0 : 1;
+
+    await db.run(
+      `INSERT INTO products (
+        category_id,
+        name,
+        slug,
+        sku,
+        short_description,
+        description,
+        price_cents,
+        promo_price_cents,
+        stock,
+        specs,
+        is_active,
+        is_featured,
+        coupon_eligible,
+        created_at,
+        updated_at,
+        bling_product_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        null,
+        name,
+        await uniqueProductSlug(name),
+        sku,
+        shortDescription,
+        description,
+        priceCents,
+        null,
+        stock,
+        '[]',
+        active,
+        0,
+        1,
+        now,
+        now,
+        blingId
+      ]
+    );
+
+    return 'imported';
+  }
+
+  async function renderBlingPage(req, res, extra = {}) {
+    const account = await db.get(
+      'SELECT id, expires_at, scope FROM bling_accounts WHERE id = 1'
+    );
+
+    const connected = Boolean(account);
+    const page = Math.max(
+      1,
+      Math.min(1000, parseInt(req.query.pagina, 10) || 1)
+    );
+
+    let products = [];
+    let apiError = null;
+
+    if (connected) {
+      try {
+        products = await getProducts(page);
+      } catch (error) {
+        apiError = error.message;
+      }
+    }
+
+    return res.render('admin/bling', {
+      connected,
+      expiresAt: account ? account.expires_at : null,
+      scope: account ? account.scope : null,
+      products,
+      page,
+      hasMore: products.length === PAGE_SIZE,
+      apiError,
+      ...extra
+    });
   }
 
   publicRouter.get('/bling/callback', async (req, res) => {
@@ -127,10 +475,9 @@ module.exports = function blingRoutes(ctx) {
       }
 
       const tokens = await exchangeCode(code);
-
       const now = new Date().toISOString();
       const expiresAtToken = new Date(
-        Date.now() + Number(tokens.expires_in) * 1000
+        Date.now() + Number(tokens.expires_in || 21600) * 1000
       ).toISOString();
 
       await db.run(
@@ -173,25 +520,89 @@ module.exports = function blingRoutes(ctx) {
     res.set('Cache-Control', 'no-store');
 
     try {
-      const account = await db.get(
-        'SELECT id, expires_at, scope FROM bling_accounts WHERE id = 1'
+      return await renderBlingPage(req, res);
+    } catch (error) {
+      console.error('[bling] Erro ao carregar painel:', error.message);
+      return res.status(500).send('Erro ao carregar a integração Bling.');
+    }
+  });
+
+  protectedRouter.post('/bling/importar', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    try {
+      const page = Math.max(
+        1,
+        Math.min(1000, parseInt(req.body.pagina, 10) || 1)
       );
 
-      return res.render('admin/bling', {
-        connected: Boolean(account),
-        expiresAt: account ? account.expires_at : null,
-        scope: account ? account.scope : null
-      });
+      const rawIds = req.body.product_ids;
+      const selectedIds = [
+        ...new Set(
+          (Array.isArray(rawIds) ? rawIds : [rawIds])
+            .filter(Boolean)
+            .map((id) => String(id))
+        )
+      ];
+
+      if (!selectedIds.length) {
+        req.flash('error', 'Selecione pelo menos um produto para importar.');
+        return res.redirect(`/admin/bling?pagina=${page}`);
+      }
+
+      if (selectedIds.length > PAGE_SIZE) {
+        req.flash('error', 'Selecione no máximo 100 produtos por vez.');
+        return res.redirect(`/admin/bling?pagina=${page}`);
+      }
+
+      const products = await getProducts(page);
+      const selected = products.filter((product) =>
+        selectedIds.includes(String(product.id))
+      );
+
+      if (!selected.length) {
+        req.flash('error', 'Não foi possível localizar os produtos selecionados. Atualize a lista e tente novamente.');
+        return res.redirect(`/admin/bling?pagina=${page}`);
+      }
+
+      let imported = 0;
+      let existing = 0;
+      let skipped = 0;
+
+      for (const product of selected) {
+        try {
+          const result = await importProduct(product);
+
+          if (result === 'imported') imported++;
+          else if (result === 'existing') existing++;
+          else skipped++;
+        } catch (error) {
+          console.error(
+            '[bling] Erro ao importar produto:',
+            product.id,
+            error.message
+          );
+          skipped++;
+        }
+      }
+
+      req.flash(
+        'success',
+        `Importação concluída: ${imported} importado(s), ${existing} já existente(s), ${skipped} ignorado(s).`
+      );
+
+      return res.redirect(`/admin/bling?pagina=${page}`);
     } catch (error) {
-      console.error('[bling] Erro ao consultar conexão:', error.message);
-      return res.status(500).send('Erro ao consultar conexão.');
+      console.error('[bling] Erro na importação:', error.message);
+      req.flash('error', error.message || 'Não foi possível importar os produtos.');
+      return res.redirect('/admin/bling');
     }
   });
 
   protectedRouter.get('/bling/connect', (req, res) => {
     if (!configReady()) {
       return res.status(503).send(
-        'Configure as quatro variáveis BLING no Railway. A chave deve ter 64 caracteres hexadecimais.'
+        'Configure as quatro variáveis BLING no Railway. A chave de criptografia deve ter 64 caracteres hexadecimais.'
       );
     }
 
