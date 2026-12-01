@@ -1,110 +1,85 @@
 
 'use strict';
 
-const express = require('express');
-const crypto = require('crypto');
+const session = require('express-session');
 
-const AUTHORIZE_URL = 'https://www.bling.com.br/Api/v3/oauth/authorize';
-
-module.exports = function blingRoutes(ctx) {
-  const publicRouter = express.Router();
-  const protectedRouter = express.Router();
-
-  const { db, config } = ctx;
-  const { bling } = config;
-
-  function configReady() {
-    return Boolean(
-      bling &&
-      bling.clientId &&
-      bling.clientSecret &&
-      bling.redirectUri &&
-      bling.tokenEncryptionKey
-    );
+class SqlSessionStore extends session.Store {
+  constructor(db) {
+    super();
+    this.db = db;
   }
 
-  publicRouter.get('/bling/callback', async (req, res, next) => {
+  async get(sid, callback) {
     try {
-      const expectedState = req.session.blingOAuthState;
-      const expiresAt = req.session.blingOAuthStateExpires;
-
-      delete req.session.blingOAuthState;
-      delete req.session.blingOAuthStateExpires;
-
-      if (!expectedState || !expiresAt || Date.now() > expiresAt) {
-        return res.status(400).send('Autorização expirada. Volte ao painel e tente novamente.');
-      }
-
-      if (!req.session.admin) {
-        return res.status(403).send('Sessão administrativa não encontrada. Entre novamente no painel.');
-      }
-
-      const receivedState = String(req.query.state || '');
-      const validState =
-        receivedState.length === expectedState.length &&
-        crypto.timingSafeEqual(
-          Buffer.from(receivedState),
-          Buffer.from(expectedState)
-        );
-
-      if (!validState) {
-        return res.status(403).send('Estado OAuth inválido.');
-      }
-
-      if (req.query.error) {
-        return res.status(400).send('O Bling não autorizou a conexão.');
-      }
-
-      if (!req.query.code) {
-        return res.status(400).send('Código de autorização não recebido.');
-      }
-
-      return res.status(501).send(
-        'Callback recebido. A troca segura do código por tokens será ativada na próxima etapa.'
+      const row = await this.db.get(
+        'SELECT data, expires_at FROM sessions WHERE sid = ?',
+        [sid]
       );
+
+      if (!row) return callback(null, null);
+
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        await this.destroy(sid);
+        return callback(null, null);
+      }
+
+      return callback(null, JSON.parse(row.data));
     } catch (error) {
-      next(error);
+      return callback(error);
     }
-  });
+  }
 
-  protectedRouter.get('/bling', (req, res) => {
-    res.set('Cache-Control', 'no-store');
+  async set(sid, sessionData, callback = () => {}) {
+    try {
+      const cookie = sessionData.cookie || {};
+      const expiresAt = cookie.expires
+        ? new Date(cookie.expires)
+        : new Date(Date.now() + (cookie.originalMaxAge || 7 * 864e5));
 
-    if (!configReady()) {
-      return res.status(503).send(
-        'Configure as variáveis BLING_CLIENT_ID, BLING_CLIENT_SECRET, BLING_REDIRECT_URI e BLING_TOKEN_ENCRYPTION_KEY no Netlify.'
+      await this.db.run(
+        `INSERT INTO sessions (sid, data, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(sid) DO UPDATE SET
+           data = excluded.data,
+           expires_at = excluded.expires_at`,
+        [sid, JSON.stringify(sessionData), expiresAt.toISOString()]
       );
+
+      callback(null);
+    } catch (error) {
+      callback(error);
     }
+  }
 
-    return res.send('Integração Bling preparada. A autorização será ativada na próxima etapa.');
-  });
-
-  protectedRouter.get('/bling/connect', (req, res) => {
-    if (!configReady()) {
-      return res.status(503).send('Configuração do Bling incompleta no Netlify.');
+  async destroy(sid, callback = () => {}) {
+    try {
+      await this.db.run(
+        'DELETE FROM sessions WHERE sid = ?',
+        [sid]
+      );
+      callback(null);
+    } catch (error) {
+      callback(error);
     }
+  }
 
-    const state = crypto.randomBytes(32).toString('hex');
+  async touch(sid, sessionData, callback = () => {}) {
+    try {
+      const cookie = sessionData.cookie || {};
+      const expiresAt = cookie.expires
+        ? new Date(cookie.expires)
+        : new Date(Date.now() + (cookie.originalMaxAge || 7 * 864e5));
 
-    req.session.blingOAuthState = state;
-    req.session.blingOAuthStateExpires = Date.now() + 10 * 60 * 1000;
+      await this.db.run(
+        'UPDATE sessions SET expires_at = ? WHERE sid = ?',
+        [expiresAt.toISOString(), sid]
+      );
 
-    req.session.save((error) => {
-      if (error) return res.status(500).send('Não foi possível salvar a sessão OAuth.');
+      callback(null);
+    } catch (error) {
+      callback(error);
+    }
+  }
+}
 
-      const params = new URLSearchParams({
-        response_type: 'code',
-        client_id: bling.clientId,
-        state,
-        redirect_uri: bling.redirectUri
-      });
-
-      return res.redirect(`${AUTHORIZE_URL}?${params.toString()}`);
-    });
-  });
-
-  return {
-    public: publicRouter,
-    protected: protectedRouter
-  };
-};
+module.exports = SqlSessionStore;
