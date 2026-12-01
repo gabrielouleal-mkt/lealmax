@@ -9,7 +9,7 @@ const AUTHORIZE_URL = 'https://www.bling.com.br/Api/v3/oauth/authorize';
 const TOKEN_URL = 'https://api.bling.com.br/Api/v3/oauth/token';
 const API_URL = 'https://api.bling.com.br/Api/v3';
 const PAGE_SIZE = 100;
-const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 12 * 1024 * 1024;
 
 module.exports = function blingRoutes(ctx) {
   const publicRouter = express.Router();
@@ -47,6 +47,7 @@ module.exports = function blingRoutes(ctx) {
 
   function decryptToken(value) {
     const parts = String(value || '').split('.');
+
     if (parts.length !== 3) {
       throw new Error('Token armazenado em formato inválido.');
     }
@@ -255,6 +256,14 @@ module.exports = function blingRoutes(ctx) {
     return [];
   }
 
+  async function getProductDetails(productId) {
+    const result = await blingRequest(
+      `${API_URL}/produtos/${encodeURIComponent(productId)}`
+    );
+
+    return result.data || result;
+  }
+
   async function uniqueProductSlug(base) {
     let slug = slugify(base) || `produto-${Date.now()}`;
     let number = 1;
@@ -318,6 +327,7 @@ module.exports = function blingRoutes(ctx) {
       add(value.link);
       add(value.imagemURL);
       add(value.imagemUrl);
+      add(value.imagem_url);
     }
 
     add(product.imagemURL);
@@ -325,9 +335,16 @@ module.exports = function blingRoutes(ctx) {
     add(product.imagem_url);
 
     const media = product.midia || product.media || {};
+
     add(media.imagensExternas);
     add(media.imagensInternas);
     add(media.imagens);
+
+    if (media.imagens && typeof media.imagens === 'object') {
+      add(media.imagens.externas);
+      add(media.imagens.internas);
+    }
+
     add(product.imagens);
 
     return [...new Set(urls)]
@@ -375,16 +392,18 @@ module.exports = function blingRoutes(ctx) {
       throw new Error('O endereço não retornou uma imagem JPG, PNG ou WebP.');
     }
 
-    const declaredSize = Number(response.headers.get('content-length') || 0);
+    const declaredSize = Number(
+      response.headers.get('content-length') || 0
+    );
 
     if (declaredSize > MAX_IMAGE_SIZE) {
-      throw new Error('A imagem ultrapassa o limite de 6 MB.');
+      throw new Error('A imagem ultrapassa o limite de 12 MB.');
     }
 
     const buffer = Buffer.from(await response.arrayBuffer());
 
     if (!buffer.length || buffer.length > MAX_IMAGE_SIZE) {
-      throw new Error('Imagem vazia ou maior que 6 MB.');
+      throw new Error('Imagem vazia ou maior que 12 MB.');
     }
 
     return buffer;
@@ -400,7 +419,11 @@ module.exports = function blingRoutes(ctx) {
     for (const url of urls.slice(0, 5)) {
       try {
         const buffer = await downloadProductImage(url);
-        const imagePath = await images.save(buffer, { maxWidth: 1200 });
+
+        const imagePath = await images.save(buffer, {
+          maxWidth: 2400,
+          quality: 95
+        });
 
         await db.run(
           `INSERT INTO product_images (
@@ -471,10 +494,12 @@ module.exports = function blingRoutes(ctx) {
     const now = nowIso();
     const priceCents = Math.round(price * 100);
     const stock = productStock(product);
+
     const shortDescription = clean(
       product.descricaoCurta || '',
       300
     );
+
     const description = String(
       product.descricaoComplementar ||
       product.descricao ||
@@ -522,7 +547,22 @@ module.exports = function blingRoutes(ctx) {
       ]
     );
 
-    await saveProductImage(productId, product);
+    try {
+      const detailedProduct = await getProductDetails(blingId);
+
+      await saveProductImage(productId, {
+        ...product,
+        ...detailedProduct
+      });
+    } catch (error) {
+      console.warn(
+        '[bling] Não foi possível consultar os detalhes do produto:',
+        blingId,
+        error.message
+      );
+
+      await saveProductImage(productId, product);
+    }
 
     return 'imported';
   }
@@ -533,6 +573,7 @@ module.exports = function blingRoutes(ctx) {
     );
 
     const connected = Boolean(account);
+
     const page = Math.max(
       1,
       Math.min(1000, parseInt(req.query.pagina, 10) || 1)
@@ -616,6 +657,7 @@ module.exports = function blingRoutes(ctx) {
 
       const tokens = await exchangeCode(code);
       const now = new Date().toISOString();
+
       const expiresAtToken = new Date(
         Date.now() + Number(tokens.expires_in || 21600) * 1000
       ).toISOString();
@@ -677,6 +719,7 @@ module.exports = function blingRoutes(ctx) {
       );
 
       const rawIds = req.body.product_ids;
+
       const selectedIds = [
         ...new Set(
           (Array.isArray(rawIds) ? rawIds : [rawIds])
@@ -696,6 +739,7 @@ module.exports = function blingRoutes(ctx) {
       }
 
       const products = await getProducts(page);
+
       const selected = products.filter((product) =>
         selectedIds.includes(String(product.id))
       );
@@ -722,6 +766,7 @@ module.exports = function blingRoutes(ctx) {
             product.id,
             error.message
           );
+
           skipped++;
         }
       }
@@ -734,7 +779,12 @@ module.exports = function blingRoutes(ctx) {
       return res.redirect(`/admin/bling?pagina=${page}`);
     } catch (error) {
       console.error('[bling] Erro na importação:', error.message);
-      req.flash('error', error.message || 'Não foi possível importar os produtos.');
+
+      req.flash(
+        'error',
+        error.message || 'Não foi possível importar os produtos.'
+      );
+
       return res.redirect('/admin/bling');
     }
   });
