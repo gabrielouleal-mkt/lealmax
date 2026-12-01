@@ -9,9 +9,11 @@
 </head>
 <body class="admin">
 <%- include('../partials/icons') %>
-<% const nav = [['', 'Dashboard'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['cupons', 'Cupons'], ['avaliacoes', 'Avaliações'], ['banners', 'Banners'], ['configuracoes', 'Configurações']]; %>
+
+<% const nav = [['', 'Dashboard'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['cupons', 'Cupons'], ['avaliacoes', 'Avaliações'], ['banners', 'Banners'], ['bling', 'Bling'], ['configuracoes', 'Configurações']]; %>
+
 <div class="shell">
-  <% const nav = [['', 'Dashboard'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['categorias', 'Categorias'], ['cupons', 'Cupons'], ['avaliacoes', 'Avaliações'], ['banners', 'Banners'], ['bling', 'Bling'], ['configuracoes', 'Configurações']]; %>
+  <aside class="side">
     <a class="side__brand" href="/admin"><%= settings.store_name %> <small>painel</small></a>
     <nav class="side__nav" aria-label="Painel">
       <% nav.forEach(function (n) { %><a href="/admin/<%= n[0] %>" <%= (locals.active || '') === n[0] ? 'aria-current=page' : '' %>><%= n[1] %></a><% }) %>
