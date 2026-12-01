@@ -8,7 +8,12 @@ const compression = require('compression');
 const session = require('express-session');
 
 const SqlSessionStore = require('./middleware/session-store');
-const { sameOrigin, takeFlash, flash } = require('./middleware/security');
+const {
+  sameOrigin,
+  takeFlash,
+  flash,
+  csrfToken
+} = require('./middleware/security');
 const util = require('./lib/util');
 
 function createApp({ db, config }) {
@@ -96,6 +101,7 @@ function createApp({ db, config }) {
       res.locals.abs = (p) => (/^https?:\/\//.test(p) ? p : config.siteUrl + p);
       res.locals.currentPath = req.path;
       res.locals.flashes = takeFlash(req);
+      res.locals.csrfToken = csrfToken(req);
       res.locals.brl = util.brl;
       res.locals.formatPhone = util.formatPhone;
       res.locals.fmtDate = util.fmtDate;
