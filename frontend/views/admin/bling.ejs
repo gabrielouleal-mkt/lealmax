@@ -6,17 +6,112 @@
 
   <% if (connected) { %>
     <p class="notice notice--success">Bling conectado com sucesso.</p>
-    <p><strong>Validade do acesso:</strong> <%= expiresAt %></p>
+    <p><strong>Validade do acesso:</strong> <%= expiresAt || 'Não informada' %></p>
     <p><strong>Permissões:</strong> <%= scope || 'Não informado' %></p>
+
+    <p>
+      <a class="btn" href="/admin/bling/connect">Reconectar ao Bling</a>
+    </p>
   <% } else { %>
     <p class="notice notice--error">Bling não conectado.</p>
+    <p>
+      <a class="btn" href="/admin/bling/connect">Conectar ao Bling</a>
+    </p>
   <% } %>
-
-  <p>
-    <a class="btn" href="/admin/bling/connect">
-      <%= connected ? 'Reconectar ao Bling' : 'Conectar ao Bling' %>
-    </a>
-  </p>
 </section>
+
+<% if (connected) { %>
+  <section class="panel">
+    <h2>Produtos do Bling</h2>
+
+    <% if (apiError) { %>
+      <p class="notice notice--error"><%= apiError %></p>
+    <% } else if (!products || products.length === 0) { %>
+      <p>Nenhum produto encontrado nesta página.</p>
+    <% } else { %>
+      <p>
+        Página <%= page %> · <%= products.length %> produto(s) exibido(s)
+      </p>
+
+      <form method="post" action="/admin/bling/importar">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="pagina" value="<%= page %>">
+
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
+          <button type="button" class="btn" onclick="document.querySelectorAll('.bling-product-check').forEach(function(c){c.checked=true})">
+            Selecionar todos
+          </button>
+
+          <button type="button" class="btn" onclick="document.querySelectorAll('.bling-product-check').forEach(function(c){c.checked=false})">
+            Limpar seleção
+          </button>
+
+          <button type="submit" class="btn">
+            Importar selecionados
+          </button>
+        </div>
+
+        <div style="display:grid;gap:12px">
+          <% products.forEach(function(p) { %>
+            <article class="panel" style="margin:0">
+              <label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer">
+                <input
+                  class="bling-product-check"
+                  type="checkbox"
+                  name="product_ids"
+                  value="<%= p.id %>"
+                  style="margin-top:5px"
+                >
+
+                <span style="display:grid;gap:5px">
+                  <strong><%= p.nome || 'Produto sem nome' %></strong>
+
+                  <span>
+                    <strong>ID Bling:</strong> <%= p.id %>
+                  </span>
+
+                  <span>
+                    <strong>SKU:</strong> <%= p.codigo || 'Não informado' %>
+                  </span>
+
+                  <span>
+                    <strong>Preço:</strong>
+                    <%= Number(p.preco || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) %>
+                  </span>
+
+                  <span>
+                    <strong>Estoque:</strong>
+                    <%= (p.estoque && typeof p.estoque === 'object')
+                      ? (p.estoque.saldoVirtualTotal ?? p.estoque.saldoFisicoTotal ?? p.estoque.saldoVirtual ?? p.estoque.saldoFisico ?? 0)
+                      : (p.estoque ?? p.saldoVirtualTotal ?? p.saldoFisicoTotal ?? 0) %>
+                  </span>
+
+                  <span>
+                    <strong>Situação:</strong>
+                    <%= p.situacao === 'A' ? 'Ativo' : p.situacao === 'I' ? 'Inativo' : (p.situacao || 'Não informada') %>
+                  </span>
+                </span>
+              </label>
+            </article>
+          <% }) %>
+        </div>
+
+        <div style="margin-top:16px">
+          <button type="submit" class="btn">Importar selecionados</button>
+        </div>
+      </form>
+    <% } %>
+
+    <nav style="display:flex;gap:12px;align-items:center;margin-top:20px">
+      <% if (page > 1) { %>
+        <a class="btn" href="/admin/bling?pagina=<%= page - 1 %>">Página anterior</a>
+      <% } %>
+
+      <% if (hasMore) { %>
+        <a class="btn" href="/admin/bling?pagina=<%= page + 1 %>">Próxima página</a>
+      <% } %>
+    </nav>
+  </section>
+<% } %>
 
 <%- include('_foot') %>
