@@ -1,3 +1,4 @@
+
 'use strict';
 
 const express = require('express');
@@ -8,12 +9,13 @@ const AUTHORIZE_URL = 'https://www.bling.com.br/Api/v3/oauth/authorize';
 const TOKEN_URL = 'https://api.bling.com.br/Api/v3/oauth/token';
 const API_URL = 'https://api.bling.com.br/Api/v3';
 const PAGE_SIZE = 100;
+const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
 
 module.exports = function blingRoutes(ctx) {
   const publicRouter = express.Router();
   const protectedRouter = express.Router();
 
-  const { db, config } = ctx;
+  const { db, config, images } = ctx;
   const bling = config.bling;
 
   function configReady() {
@@ -296,6 +298,142 @@ module.exports = function blingRoutes(ctx) {
       : 0;
   }
 
+  function imageUrls(product) {
+    const urls = [];
+
+    function add(value) {
+      if (typeof value === 'string') {
+        urls.push(value);
+        return;
+      }
+
+      if (!value || typeof value !== 'object') return;
+
+      if (Array.isArray(value)) {
+        value.forEach(add);
+        return;
+      }
+
+      add(value.url);
+      add(value.link);
+      add(value.imagemURL);
+      add(value.imagemUrl);
+    }
+
+    add(product.imagemURL);
+    add(product.imagemUrl);
+    add(product.imagem_url);
+
+    const media = product.midia || product.media || {};
+    add(media.imagensExternas);
+    add(media.imagensInternas);
+    add(media.imagens);
+    add(product.imagens);
+
+    return [...new Set(urls)]
+      .map((url) => String(url).trim())
+      .filter(Boolean);
+  }
+
+  async function downloadProductImage(url) {
+    let parsed;
+
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('URL de imagem inválida.');
+    }
+
+    if (parsed.protocol !== 'https:') {
+      throw new Error('A imagem não utiliza HTTPS.');
+    }
+
+    const response = await fetch(parsed, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Accept: 'image/jpeg,image/png,image/webp'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Falha ao baixar imagem (HTTP ${response.status}).`);
+    }
+
+    const finalUrl = new URL(response.url);
+
+    if (finalUrl.protocol !== 'https:') {
+      throw new Error('Redirecionamento de imagem não permitido.');
+    }
+
+    const contentType = String(
+      response.headers.get('content-type') || ''
+    ).split(';')[0].toLowerCase();
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+      throw new Error('O endereço não retornou uma imagem JPG, PNG ou WebP.');
+    }
+
+    const declaredSize = Number(response.headers.get('content-length') || 0);
+
+    if (declaredSize > MAX_IMAGE_SIZE) {
+      throw new Error('A imagem ultrapassa o limite de 6 MB.');
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+
+    if (!buffer.length || buffer.length > MAX_IMAGE_SIZE) {
+      throw new Error('Imagem vazia ou maior que 6 MB.');
+    }
+
+    return buffer;
+  }
+
+  async function saveProductImage(productId, product) {
+    const urls = imageUrls(product);
+
+    if (!urls.length) return false;
+
+    let lastError = null;
+
+    for (const url of urls.slice(0, 5)) {
+      try {
+        const buffer = await downloadProductImage(url);
+        const imagePath = await images.save(buffer, { maxWidth: 1200 });
+
+        await db.run(
+          `INSERT INTO product_images (
+            product_id,
+            path,
+            alt,
+            sort_order
+          ) VALUES (?, ?, ?, ?)`,
+          [
+            productId,
+            imagePath,
+            clean(product.nome, 160),
+            0
+          ]
+        );
+
+        return true;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    if (lastError) {
+      console.warn(
+        '[bling] Não foi possível salvar imagem do produto',
+        product.id,
+        lastError.message
+      );
+    }
+
+    return false;
+  }
+
   async function importProduct(product) {
     const blingId = Number(product.id);
     const name = clean(product.nome, 160);
@@ -345,7 +483,7 @@ module.exports = function blingRoutes(ctx) {
 
     const active = product.situacao === 'I' ? 0 : 1;
 
-    await db.run(
+    const productId = await db.insert(
       `INSERT INTO products (
         category_id,
         name,
@@ -383,6 +521,8 @@ module.exports = function blingRoutes(ctx) {
         blingId
       ]
     );
+
+    await saveProductImage(productId, product);
 
     return 'imported';
   }
