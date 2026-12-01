@@ -1,0 +1,22 @@
+
+<%- include('_head', { title: 'Integração Bling', active: 'bling' }) %>
+
+<section class="panel">
+  <h2>Integração com Bling</h2>
+
+  <% if (connected) { %>
+    <p class="notice notice--success">Bling conectado com sucesso.</p>
+    <p><strong>Validade do acesso:</strong> <%= expiresAt %></p>
+    <p><strong>Permissões:</strong> <%= scope || 'Não informado' %></p>
+  <% } else { %>
+    <p class="notice notice--error">Bling não conectado.</p>
+  <% } %>
+
+  <p>
+    <a class="btn" href="/admin/bling/connect">
+      <%= connected ? 'Reconectar ao Bling' : 'Conectar ao Bling' %>
+    </a>
+  </p>
+</section>
+
+<%- include('_foot') %>
