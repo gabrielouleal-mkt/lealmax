@@ -4,8 +4,7 @@
 const express = require('express');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
-const { ipKeyGenerator } = require('express-rate-limit');
-const { wrap, clean, nowIso, normalizePhone, isTrue, safeUrl } = require('../../lib/util');
+const { wrap, clean, normalizePhone, isTrue, safeUrl } = require('../../lib/util');
 const { csrfCheck } = require('../../middleware/security');
 
 function publicPart({ auth }) {
@@ -17,10 +16,6 @@ function publicPart({ auth }) {
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => {
-      const ip = req.get('x-nf-client-connection-ip') || req.ip;
-      return ip ? ipKeyGenerator(ip) : 'unknown';
-    },
     handler: (req, res) =>
       res.status(429).render('admin/login', {
         error: 'Muitas tentativas. Aguarde 15 minutos.',
