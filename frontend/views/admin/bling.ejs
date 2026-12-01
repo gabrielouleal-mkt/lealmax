@@ -38,11 +38,11 @@
         <input type="hidden" name="pagina" value="<%= page %>">
 
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px">
-          <button type="button" class="btn" onclick="document.querySelectorAll('.bling-product-check').forEach(function(c){c.checked=true})">
+          <button type="button" class="btn" data-select-all>
             Selecionar todos
           </button>
 
-          <button type="button" class="btn" onclick="document.querySelectorAll('.bling-product-check').forEach(function(c){c.checked=false})">
+          <button type="button" class="btn" data-clear-selection>
             Limpar seleção
           </button>
 
@@ -66,13 +66,8 @@
                 <span style="display:grid;gap:5px">
                   <strong><%= p.nome || 'Produto sem nome' %></strong>
 
-                  <span>
-                    <strong>ID Bling:</strong> <%= p.id %>
-                  </span>
-
-                  <span>
-                    <strong>SKU:</strong> <%= p.codigo || 'Não informado' %>
-                  </span>
+                  <span><strong>ID Bling:</strong> <%= p.id %></span>
+                  <span><strong>SKU:</strong> <%= p.codigo || 'Não informado' %></span>
 
                   <span>
                     <strong>Preço:</strong>
