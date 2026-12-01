@@ -159,9 +159,7 @@ module.exports = function blingRoutes(ctx) {
         ]
       );
 
-      return res.redirect(
-        '/admin/bling?connected=1'
-      );
+      return res.redirect('/admin/bling?connected=1');
     } catch (error) {
       console.error('[bling] Falha no callback OAuth:', error.message);
 
@@ -179,13 +177,10 @@ module.exports = function blingRoutes(ctx) {
         'SELECT id, expires_at, scope FROM bling_accounts WHERE id = 1'
       );
 
-      return res.json({
+      return res.render('admin/bling', {
         connected: Boolean(account),
         expiresAt: account ? account.expires_at : null,
-        scope: account ? account.scope : null,
-        message: req.query.connected === '1'
-          ? 'Bling conectado com sucesso.'
-          : null
+        scope: account ? account.scope : null
       });
     } catch (error) {
       console.error('[bling] Erro ao consultar conexão:', error.message);
@@ -196,7 +191,7 @@ module.exports = function blingRoutes(ctx) {
   protectedRouter.get('/bling/connect', (req, res) => {
     if (!configReady()) {
       return res.status(503).send(
-        'Configure as quatro variáveis BLING no Netlify. A chave de criptografia deve ter 64 caracteres hexadecimais.'
+        'Configure as quatro variáveis BLING no Railway. A chave deve ter 64 caracteres hexadecimais.'
       );
     }
 
